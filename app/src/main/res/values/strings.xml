@@ -1,3 +1,18 @@
 <resources>
-    <string name="app_name">TicTacToe</string>
+    <string name="app_name">Tic Tac Toe</string>
+
+    <!-- Player marks -->
+    <string name="mark_x">X</string>
+    <string name="mark_o">O</string>
+
+    <!-- Status line. %1$s is a player mark. -->
+    <string name="status_turn">%1$s\'s turn</string>
+    <string name="status_win">%1$s wins</string>
+    <string name="status_draw">Draw</string>
+
+    <string name="play_again">Play again</string>
+
+    <!-- TalkBack cell descriptions. %1$d is the row, %2$d the column (both from 1), %3$s a player mark. -->
+    <string name="cell_empty">Row %1$d, column %2$d, empty</string>
+    <string name="cell_marked">Row %1$d, column %2$d, %3$s</string>
 </resources>
