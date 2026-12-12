@@ -13,6 +13,8 @@ One module `:app`, one `MainActivity`. Versions only in `gradle/libs.versions.to
 - Game logic is pure Kotlin, separate from UI, with unit tests. No Android imports in it.
 - Models are immutable `data class`es; player and game status are `enum class` or `sealed interface`.
 - `val` over `var`. No `!!`, no needless `lateinit`.
+- Game state is created only through its factory and transition functions (private constructor). No mutable collections in game logic, not even as temporary copies.
+- Decoding saved state rejects every board a real game cannot reach, and has a unit test for each kind of bad input.
 
 ## State & lifecycle rules
 - Board, current turn and game status survive rotation via `rememberSaveable`.
