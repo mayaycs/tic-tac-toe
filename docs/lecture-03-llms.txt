@@ -1,0 +1,1238 @@
+# Lecture 3: The device
+
+> Lecture 3 of 11. Mobile Application Development (681180), Colman College, 2026-27 Fall semester. Lecturer: Tal Zion. Android with Jetpack Compose and agentic development with Claude Code. This file is the full lecture deck as text, for coding agents: every slide in order with its on-slide text (code, prompts, tables) and the lecturer's spoken script from the speaker notes.
+
+How to use it: give this file to your agent (for example, put it in your project and say "Read llms.txt, then answer my questions about this lecture"). Ask it to explain a slide, to quiz you, or to connect the lecture to your own code. The slides and the PDF stay the reference; if the agent's answer and a slide disagree, trust the slide and ask in class.
+
+## Acts
+
+- Open (slides 1-6): The warm-up, last week's habit, your class app and the plan for today.
+- 01 System (slides 7-21): The system owns your app's life. This act is the model of how.
+- 02 Sensors (slides 22-30): Ask for the least you need, and give back what you take.
+- 03 Bad prompt (slides 31-39): One realistic request, run live, then reviewed with the lifecycle checklist.
+- 04 Fix (slides 40-48): Same feature: a spec, lifecycle rules, a plan on the lifecycle, docs-checked claims.
+- 05 Own (slides 49-52): Prove it on the device: rotate, Home, deny, kill. Then explain it without the agent.
+- Close (slides 53-54): Your to-do list, the next lecture and the PDF.
+
+## Slides
+
+### Act: Open
+
+#### Slide 1: Lecture 3: The device
+
+On the slide:
+
+```text
+Lecture 3
+The
+device.
+Mobile Application Development · Tal Zion · Colman College
+```
+
+Lecturer: Welcome back. Two weeks ago you set up an Android project with an agent; last week you learned to read the Kotlin it writes. Today the code leaves your laptop and runs on a phone, and on a phone your app is a guest. The system decides when it starts, when it stops, when it is killed, and whether it may see the user's location at all. Today is also the first day of our class app, Colman Lost & Found, which we grow every week until the end of the course. By the end of the lecture it has its first real screen: report a found item with a photo, open the place in Maps, the place where you found it, and which way you were facing. And you will find out why an app that does all of that can drain your battery overnight.
+
+#### Slide 2: Your phone lost 20% overnight
+
+On the slide:
+
+```text
+Warm-up · 2 minutes
+review/ShakeToReport.kt (shortened)
+object ShakeToReport : SensorEventListener {
+  private var activity: Activity? = null
+  fun start(activity: Activity) {
+    this.activity = activity
+    val sm = activity.getSystemService(SensorManager::class.java)
+    sm.registerListener(this,
+      sm.getDefaultSensor(TYPE_ACCELEROMETER), SENSOR_DELAY_FASTEST)
+  }
+  override fun onSensorChanged(e: SensorEvent) { /* toast */ }
+}
+It compiles. It works.
+An agent wrote this shake-to-report shortcut. The phone sat on a desk all night. Pairs: why is the battery gone?
+Ask: when does it start? When does it stop? What does it hold on to?
+```
+
+Lecturer: Warm-up, two minutes, in pairs. The story: you install an app with a shake-to-report shortcut, you go to bed, and in the morning the battery is twenty percent lower and the settings screen blames this app. Here is the code behind the shortcut, shortened from review/ShakeToReport.kt in the starter project. An agent wrote it. It compiles and it works: shake the phone, a toast appears. Find out why the battery is gone. Hint on the slide: ask when it starts, when it stops, and what it holds on to. Those are today's three questions, and they become review habit number three. The timer starts by itself; do not reveal anything until it ends.
+
+#### Slide 3: Started, never stopped
+
+On the slide:
+
+```text
+Warm-up
+review/ShakeToReport.kt (shortened)
+object ShakeToReport : SensorEventListener {
+  private var activity: Activity? = null
+  fun start(activity: Activity) {
+    this.activity = activity
+    val sm = activity.getSystemService(SensorManager::class.java)
+    sm.registerListener(this,
+      sm.getDefaultSensor(TYPE_ACCELEROMETER), SENSOR_DELAY_FASTEST)
+  }
+  override fun onSensorChanged(e: SensorEvent) { /* toast */ }
+}
+1
+object holds the Activity
+It lives as long as the process. Every Activity passed to start stays in memory.
+2
+SENSOR_DELAY_FASTEST
+Hundreds of readings a second, each one waking the main thread.
+3
+No unregisterListener
+Nothing stops it: not Home, not the screen turning off, not the night.
+Prompt H.1 · Ask
+> In review/ShakeToReport.kt, list every registerListener call and the line that unregisters it. What else does the object hold on to? Change no files.
+Expect · One registerListener, at SENSOR_DELAY_FASTEST, in start(). Nothing unregisters it. It keeps the Activity.
+```
+
+Lecturer: The reveal. One: ShakeToReport is an object, a singleton, so it lives as long as the process, and it keeps a reference to the Activity. After a rotation or Back, the old Activity cannot be freed: a memory leak. Two: it asks for SENSOR_DELAY_FASTEST, the highest rate the hardware gives, often hundreds of readings a second, each delivered on the main thread. Three, the one that ate the battery: it registers a listener and nothing ever unregisters it. There is no stop function at all. Once started, the accelerometer runs until the process dies: after Home, with the screen off, all night. This is today's trap, and agents write it all the time, because the prompt says start shaking, and nobody says stop. I run this one myself, on the projector; your own copy of the project opens on the next slide but one. Prompt H.1, Ask: In review/ShakeToReport.kt, list every registerListener call and the line that unregisters it. What else does the object hold on to? Change no files. Expected: One registration: sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_FASTEST) in start(activity). There is no unregisterListener anywhere and no stop() function, so once started the accelerometer is sampled at the fastest rate until the process dies, including after Home and with the screen off. ShakeToReport is an object (lives as long as the process) and stores activity, so every Activity it was started with stays in memory after rotation or Back: a leak. A good answer also notes that start() after each rotation stores the new Activity but never releases the listener.
+
+#### Slide 4: Review habit #3
+
+On the slide:
+
+```text
+Last time → today
+Habit #2 · every line of Kotlin
+What if it is null?
+Types and null safety
+What if it throws?
+Exceptions and results
+Which thread runs it?
+Coroutines
+Habit #3 · everything that touches the device
+When does it start, and stop?
+Act 01: the lifecycle
+What if the user says no?
+Act 02: permissions
+What does it hold on to?
+Act 03: listeners and leaks
+```
+
+Lecturer: Last week's habit was three questions for every line of Kotlin: what if it is null, what if it throws, which thread runs it. Keep them. Before we start, ask one pair to read out a REVIEW_LOG.md entry from last week, no names; it is the fastest way to see the habit working. Today adds three questions for anything that touches the device: when does it start and when does it stop; what if the user says no; and what does it hold on to. The warm-up failed all three. Each act of today answers one of them.
+
+#### Slide 5: Your workbench: the class app
+
+On the slide:
+
+```text
+Setup · 5 minutes
+Prompt 0.1 · Shell
+> cd LostFound && git init && git add -A && git commit -qm "L3 start"
+Expect · One commit. From now on git diff shows exactly what the agent changed.
+Prompt 0.2 · You
+> Open LostFound in Android Studio and press Run ▶ on an emulator: API 33 or newer, a Google Play image.
+Expect · Gradle sync, then "Hello Android!" on the emulator. The first build takes a few minutes.
+Prompt 0.3 · Shell
+> claude
+Expect · Claude Code starts in the project and loads its CLAUDE.md.
+Prompt 0.4 · Ask
+> Read CLAUDE.md, SPEC.md and README.md. In four lines: what the app does, which Kotlin files exist outside examples/ and review/, and what those two folders are for. Change no files.
+Expect · MainActivity.kt and three theme files. examples/device: lecture 3 DO and DON'T. review/: two buggy files.
+```
+
+Lecturer: Your workbench for the rest of the course: the class app, Colman Lost & Found. Download the starter zip from the course page and unzip it; the folder is called LostFound. It is Android Studio's empty Compose template plus three things: a CLAUDE.md with the project rules, a SPEC.md that grows every week, and two folders for today, examples and review. Three windows: a terminal with Claude Code, Android Studio for running and Logcat, and the emulator. Prompt 0.1, Shell: cd LostFound && git init && git add -A && git commit -qm "L3 start". Expected: Initialized empty Git repository in …/LostFound/.git/ and a root commit with every file of the starter. git log --oneline shows one line: L3 start. Prompt 0.2, You: Open LostFound in Android Studio and press Run ▶ on an emulator: API 33 or newer, a Google Play image. Expected: Android Studio syncs Gradle (AGP 9.5.1, Gradle 9.6.0), builds and installs dev.talzion.lostfound, and the emulator shows the template's single line "Hello Android!" in the top left. Use a Google Play system image: fused location in act 2 needs Google Play services. Prompt 0.3, Shell: claude. Expected: Claude Code opens in the LostFound folder. /memory lists ./CLAUDE.md as the project memory. Prompt 0.4, Ask: Read CLAUDE.md, SPEC.md and README.md. In four lines: what the app does, which Kotlin files exist outside examples/ and review/, and what those two folders are for. Change no files. Expected: 1. The app lets students report things they found on campus (SPEC.md goal). 2. Outside examples and review: MainActivity.kt and ui/theme/Color.kt, Theme.kt, Type.kt. 3. examples/device holds lecture 3 examples marked ✅ DO, ❌ DON'T and ⚠ VARIATION (Intents, Lifecycle, MainThread, Permissions, Sensors); never import or fix them. 4. review holds ShakeToReport.kt and LightSensorReader.kt, code with bugs kept for review. No files change (git status is clean). If the emulator is not ready, keep going with the Ask prompts and run later.
+
+#### Slide 6: Five acts, two checkpoints
+
+On the slide:
+
+```text
+Today
+01
+Your app's place in the system
+Checkpoint 1: watch the lifecycle
+02
+Permissions and sensors
+03
+The bad prompt
+Live, then reviewed
+04
+The agentic fix
+Spec, rules, a plan on the lifecycle
+05
+Verify and own
+Checkpoint 2: the device matrix
+You leave with
+A report screen: photo, Maps, place, compass
+Lifecycle logs, and the order you saw
+Lifecycle rules in CLAUDE.md
+A REVIEW_LOG.md entry
+The device matrix you run every week
+```
+
+Lecturer: The plan for today. Act one, your app's place in the system: the sandbox, components, intents, and the lifecycle, each with a prompt on the class app. It ends with checkpoint one, where you watch the lifecycle in Logcat yourself. Break. Act two, permissions and sensors: the runtime permission flow, location, and the compass. Act three, the bad prompt: one realistic request on the same app, run live, reviewed with a lifecycle and permission checklist. Break. Act four, the fix: a spec with acceptance checks, lifecycle rules in CLAUDE.md, a plan marked on the lifecycle, and the agent's claims checked against the docs. Act five, verify and own, on the device: rotate, Home, deny, kill. Checkpoint two ends at the lecture's end state. On the right, what you leave with, all committed in your copy of the app.
+
+### Act: 01 System
+
+#### Slide 7: Your app's place in the system
+
+On the slide:
+
+```text
+01
+The system owns your app's life. This act is the model of how.
+```
+
+Lecturer: Act one. Last week the code ran on your laptop as unit tests. Today it runs on a phone, and on a phone your app is a guest. The system decides when your Activity is created, when it is stopped, and when your whole process is killed. This act is the model of that: the platform, the sandbox, the four components, intents, the lifecycle, rotation, process death and the main thread. Every concept has its prompt on the slide, run against the Lost & Found starter, in order. The agent knows all of this in general; what it does not know is when it matters in your code. That is your job today.
+
+#### Slide 8: The platform stack
+
+On the slide:
+
+```text
+01 · The system
+Your app
+Lost & Found: your code and the agent's
+Jetpack libraries
+Compose, Activity, Lifecycle: packed into your APK
+Android framework
+ActivityManager, PackageManager, SensorManager, LocationManager
+ART + native libraries
+Runs your compiled Kotlin; SQLite, media, graphics
+HAL + Linux kernel
+Drivers for the camera, GPS, sensors, power
+Where your code lives
+Only the top layer. Everything below is a service you ask for, and the system can say no.
+Prompt 1.1 · Ask
+> Sort every import in MainActivity.kt into three groups: Android framework (on the phone), Jetpack library (packed into our APK) and this app. Change no files.
+Expect · Framework: android.os.Bundle. Jetpack: every androidx.* import. App: LostFoundTheme.
+```
+
+Lecturer: The platform as a stack, built from the bottom up. At the bottom, the Linux kernel and the hardware abstraction layer: the drivers for the camera, the GPS chip and the sensors. Above it ART, the Android runtime, which runs your compiled Kotlin; the old slide said Dalvik, which ART replaced years ago. Then the framework: system services such as ActivityManager, which drives the lifecycle, and SensorManager and the location services we use in act two. Then Jetpack, the libraries Gradle packs into your APK, including Compose: you choose their version, and you update them. And at the top, your app. Your code, and every line the agent writes, lives only in that top layer. Everything below it is something you ask for and the system may refuse: a permission, a sensor, CPU time. Prompt 1.1, Ask: Sort every import in MainActivity.kt into three groups: Android framework (on the phone), Jetpack library (packed into our APK) and this app. Change no files. Expected: Framework (lives on the device, versioned by the Android release): android.os.Bundle. Jetpack (a library Gradle downloads and packs into our APK, so we choose its version): androidx.activity.ComponentActivity, androidx.activity.compose.setContent, androidx.activity.enableEdgeToEdge, and every androidx.compose.* import (layout, material3, runtime, ui, tooling.preview). This app: dev.talzion.lostfound.ui.theme.LostFoundTheme. The point: most of what an agent writes calls Jetpack, which we update ourselves; the framework under it depends on the phone.
+
+#### Slide 9: Every app is a sandbox
+
+On the slide:
+
+```text
+01 · The system
+01
+One process
+Started when any of its code is needed, killed when the system needs memory.
+02
+One Linux user
+Each app gets its own user ID. Its files belong to that user only.
+03
+One private folder
+/data/data/<package>/. Other apps cannot read it, and you cannot read theirs.
+So the agent cannot…
+…"just read the photo from the gallery's folder". It must ask the system: a picker, an intent or a content provider.
+Prompt 1.2 · Shell
+> adb shell ps -A -o USER,PID,NAME | grep lostfound; adb shell run-as dev.talzion.lostfound ls
+Expect · One process owned by a user like u0_a190. run-as lists our private folder: cache, code_cache.
+```
+
+Lecturer: The sandbox. Every app runs in its own Linux process, as its own Linux user, with its own private folder. That is why apps cannot read each other's files, and why an uninstall removes all of an app's data. It also explains a whole class of agent mistakes: asked to attach a photo, an agent may try to open a file path in another app's storage, or ask for broad storage permissions. On a modern phone that fails. The right way is to ask the system, through the photo picker, an intent, or a content provider, which hands back a content URI. Prompt 1.2, Shell: adb shell ps -A -o USER,PID,NAME | grep lostfound; adb shell run-as dev.talzion.lostfound ls. Expected: With the app running: one line such as u0_a190 8127 dev.talzion.lostfound: our own Linux user (the number differs per install) and one process. run-as works only for debuggable apps and lists /data/user/0/dev.talzion.lostfound: cache and code_cache (more folders, such as files, appear once the app saves something). Try adb shell ls /data/user/0/com.android.chrome for contrast: Permission denied.
+
+#### Slide 10: Four components, no main()
+
+On the slide:
+
+```text
+01 · The system
+Activity
+The screen host. We have exactly one: MainActivity.
+Service
+Long work without UI. Mostly replaced by WorkManager (L9).
+BroadcastReceiver
+System events: boot, battery low, language changed.
+ContentProvider
+Shares data. The photo picker hands you a content:// URI from one.
+Each one is declared in AndroidManifest.xml. The system, not your code, creates them and calls them.
+Prompt 1.3 · Ask
+> Read app/src/main/AndroidManifest.xml. Which of the four component types does this app declare, and why must that one be exported? Change no files.
+Expect · One Activity, MainActivity; no service, receiver or provider. Exported: the launcher, another app, starts it.
+```
+
+Lecturer: There is no main function in an Android app. Instead there are four kinds of component the system can create and call. An Activity hosts a screen; in a Compose app there is usually exactly one, and the screens are composables inside it. A Service does long work without a screen; today most of that is WorkManager, in lecture nine. A BroadcastReceiver reacts to system events such as boot or a language change. A ContentProvider shares data between apps; you will meet one today without writing one, because the photo picker hands you a content URI that a provider serves. All four are declared in the manifest, which you read in lecture one. Prompt 1.3, Ask: Read app/src/main/AndroidManifest.xml. Which of the four component types does this app declare, and why must that one be exported? Change no files. Expected: Declared: one Activity, .MainActivity, with the MAIN/LAUNCHER intent filter. No <service>, <receiver> or <provider>. android:exported="true" lets components of other apps start it; the launcher is another app, and since Android 12 every component with an intent filter must say exported explicitly or the build fails.
+
+#### Slide 11: One Activity, many screens
+
+On the slide:
+
+```text
+01 · The system
+Bottom to top: Launcher · MainActivity · Maps
+Then: an Activity per screen
+startActivity(Intent(this, DetailsActivity::class.java)) for every screen.
+Now: one Activity
+Screens are composables in MainActivity (L6 adds Navigation). The task still has a back stack: leave for Maps and Back returns here.
+Prompt 1.4 · Shell
+> adb shell dumpsys activity activities | grep -E "Task\{|ActivityRecord\{" | grep lostfound
+Expect · One task and one ActivityRecord for dev.talzion.lostfound/.MainActivity, maybe listed twice.
+```
+
+Lecturer: How screens used to work, and how they work now. In the old course every screen was its own Activity, started with an explicit intent, and the system kept them in a back stack inside a task. The figure is that task: a tray of tiles on a guide post. The top tile is what the user sees. In a Compose app we have one Activity, MainActivity, and our screens are composables inside it; lecture six adds Navigation for moving between them. But the task and its back stack still exist, and you meet them the moment you leave your app on purpose: open a place in Maps and Maps lands on top of MainActivity. Back pops it, and you are in Lost & Found again. Entries in the stack are never reordered, only pushed and popped. finish() still exists, and Back calls it for you. Agents trained on older code still create a second Activity for a details screen; in this course that is a review finding. Prompt 1.4, Shell: adb shell dumpsys activity activities | grep -E "Task\{|ActivityRecord\{" | grep lostfound. Expected: Lines like * Task{4f2a1c #12 type=standard A=10190:dev.talzion.lostfound …} and * ActivityRecord{9b3e2 u0 dev.talzion.lostfound/.MainActivity t12}. The same record can show again as topResumedActivity. One task, one Activity: every screen in this course is a composable inside it (navigation between them is lecture 6).
+
+#### Slide 12: Intents: asking the system
+
+On the slide:
+
+```text
+01 · The system
+A
+Explicit
+Names the class: Intent(context, MainActivity::class.java). Inside your own app.
+B
+Implicit
+Names an action and data: ACTION_VIEW + geo:32.08,34.78. The system finds an app for it.
+Lost & Found
+Android
+intent filters
+Maps
+MAIN + LAUNCHER in the manifest is the filter the home screen matches.
+Prompt 1.5 · Ask
+> Which intent does the launcher use to start this app? Quote the lines of AndroidManifest.xml that match it, and say whether it is explicit or implicit. Change no files.
+Expect · ACTION_MAIN + CATEGORY_LAUNCHER: the filter answers the launcher's query, then it names our Activity.
+```
+
+Lecturer: Components are activated by intents, which are messages to the system. An explicit intent names the exact class, and is for your own app. An implicit intent names an action and some data, for example view this geo URI, and the system finds an app that can handle it: Maps, or Waze, or a chooser if there are several. The arrows animate the old diagram: our app sends the intent to the system, the system matches it against every app's intent filters, and the target starts. You already know one intent filter from lecture one: MAIN plus LAUNCHER, which is how the home screen finds and starts us. Prompt 1.5, Ask: Which intent does the launcher use to start this app? Quote the lines of AndroidManifest.xml that match it, and say whether it is explicit or implicit. Change no files. Expected: Quotes the <intent-filter> with <action android:name="android.intent.action.MAIN" /> and <category android:name="android.intent.category.LAUNCHER" />. Precise answer: the launcher asks the package manager for every Activity that matches MAIN + LAUNCHER (an implicit query), then starts ours with an intent that names the component, so the start itself is explicit. Many agents answer just "implicit": a good first claim to check against the docs.
+
+#### Slide 13: Leaving your app on purpose
+
+On the slide:
+
+```text
+01 · The system
+Open in Maps
+Intent(ACTION_VIEW, "geo:0,0?q=Colman+College".toUri())
+Call the finder
+Intent(ACTION_DIAL, "tel:0501234567".toUri())
+Share an item
+Intent.createChooser(Intent(ACTION_SEND).apply { … }, null)
+No permission needed
+ACTION_DIAL fills in the number; the user presses call. ACTION_CALL needs CALL_PHONE: an agent favourite.
+Prompt 1.6 · Edit
+> Create report/ReportScreen.kt with a composable ReportScreen(modifier) that has a button "Open campus in Maps": an implicit ACTION_VIEW intent for geo:0,0?q=Colman+College in a try/catch, with a Toast if no app can open it. In MainActivity.kt, show ReportScreen instead of Greeting and delete Greeting and GreetingPreview.
+Expect · A new ReportScreen.kt; MainActivity calls it. Run: tap the button and Maps opens on Colman.
+```
+
+Lecturer: Most intents you will write in this course leave the app on purpose: open a place in Maps, open the dialer to call whoever found your umbrella, share an item to WhatsApp. None of these needs a permission. ACTION_DIAL opens the dialer with the number filled in and the user presses call. ACTION_CALL places the call directly and needs the CALL_PHONE permission, a dangerous permission; agents reach for it surprisingly often. That is a theme for the whole lecture: the least permission that works. And if no app can handle the intent, startActivity throws ActivityNotFoundException; that is why the prompt asks for a try and catch. The old check, resolveActivity, returns null on Android 11 and later unless the manifest declares queries, so it hides the button on phones that do have Maps; examples/device/Intents.kt shows both. Prompt 1.6 is the first change to the app: it creates the report screen we build on for the rest of the course. Prompt 1.6, Edit: Create report/ReportScreen.kt with a composable ReportScreen(modifier) that has a button "Open campus in Maps": an implicit ACTION_VIEW intent for geo:0,0?q=Colman+College in a try/catch, with a Toast if no app can open it. In MainActivity.kt, show ReportScreen instead of Greeting and delete Greeting and GreetingPreview. Expected: New file report/ReportScreen.kt: @Composable fun ReportScreen(modifier: Modifier = Modifier) with val context = LocalContext.current and a Button whose onClick builds Intent(Intent.ACTION_VIEW, "geo:0,0?q=Colman+College".toUri()) (or Uri.parse) inside try { context.startActivity(intent) } catch (e: ActivityNotFoundException) { Toast… }. MainActivity.kt: the Scaffold content becomes ReportScreen(modifier = Modifier.padding(innerPadding)); Greeting, GreetingPreview and their now-unused imports (Text, Preview) are gone. No manifest change. On the emulator with Google Play, Maps opens searching for Colman College. What it can get wrong: It checks intent.resolveActivity(packageManager) != null first (the ❌ in examples/device/Intents.kt): without a <queries> entry that is null on Android 11+, so the button does nothing. Or it adds a <queries> block or QUERY_ALL_PACKAGES to make that check pass.
+
+#### Slide 14: Activity results in Compose
+
+On the slide:
+
+```text
+01 · The system
+The photo picker
+val pick = rememberLauncherForActivityResult(
+  ActivityResultContracts.PickVisualMedia()
+) { uri: Uri? ->
+  if (uri != null) photo = uri  // null = cancelled
+}
+Button(onClick = {
+ pick.launch(PickVisualMediaRequest(ImageOnly))
+}) { Text("Attach photo") }
+Then
+startActivityForResult + onActivityResult. Deprecated.
+Now
+A contract + a remembered launcher. No storage permission.
+Prompt 1.7 · Edit
+> In report/ReportScreen.kt, add an "Attach photo" button that opens the system photo picker for images only (rememberLauncherForActivityResult with PickVisualMedia), and show the chosen Uri as text below it. Add no permission.
+Expect · A launcher and var photo by remember. The manifest does not change. Cancel returns null: nothing happens.
+```
+
+Lecturer: Getting a result back from another screen. The old way was startActivityForResult and an onActivityResult callback with request codes; it is deprecated, and agents trained on old answers still write it. In Compose you remember a launcher for a contract. The contract here is PickVisualMedia, the system photo picker. You launch it from a click, and the lambda gets a Uri, or null if the user cancelled. Cancelling is not an error; do not show one. The photo picker runs in the system, not in your app, and hands you a content URI for just the photo the user picked. So it needs no storage permission at all; if the agent adds READ_MEDIA_IMAGES for this, that is a finding. Prompt 1.7, Edit: In report/ReportScreen.kt, add an "Attach photo" button that opens the system photo picker for images only (rememberLauncherForActivityResult with PickVisualMedia), and show the chosen Uri as text below it. Add no permission. Expected: Adds var photo by remember { mutableStateOf<Uri?>(null) }, val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) photo = uri } (or photo = uri), a Button calling pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)), and Text(photo?.toString() ?: "No photo yet"). Run: the picker opens as a sheet; choose a photo and a content://media/picker/… Uri appears. AndroidManifest.xml unchanged. What it can get wrong: Adds READ_MEDIA_IMAGES or READ_EXTERNAL_STORAGE "to be safe", or uses the old ACTION_GET_CONTENT / startActivityForResult.
+
+#### Slide 15: The Activity lifecycle
+
+On the slide:
+
+```text
+01 · The system
+CREATED
+STARTED
+RESUMED
+↑ onCreate()
+↑ onStart()
+↑ onResume()
+↓ onPause()
+↓ onStop()
+↓ onDestroy()
+The system drives
+You never call these. You react. After onStop the process may die with no further call.
+Prompt 1.8 · Edit
+> In MainActivity.kt, override the seven lifecycle callbacks and log each with Log.d and the tag LF-Lifecycle. In onCreate, also log restored= true or false. Nothing else.
+Expect · Seven callbacks, each calling super first. Launch: onCreate restored=false, onStart, onResume.
+```
+
+Lecturer: The lifecycle, as a lift with three landings. The car is our Activity. Created at the bottom, started in the middle, resumed at the top, where the user is interacting with it. Going up, the system calls onCreate, onStart, onResume. Going down, onPause, onStop, onDestroy. One callback per step, always in that order. onRestart comes before onStart when a stopped Activity comes back. The old slides showed the official chart three times with a red circle; we keep its point but draw it once. Two things to say out loud. First, you never call these methods; the system does, and you react. Second, the old method table had a column called killable: after onStop, the system may kill your process without calling onDestroy. So never rely on onDestroy to save anything. Prompt 1.8, Edit: In MainActivity.kt, override the seven lifecycle callbacks and log each with Log.d and the tag LF-Lifecycle. In onCreate, also log restored= true or false. Nothing else. Expected: A private const val TAG = "LF-Lifecycle", Log.d(TAG, "onCreate restored=${savedInstanceState != null}") after super.onCreate, and six overrides (onStart, onRestart, onResume, onPause, onStop, onDestroy), each super.onX() then Log.d. Run with the Logcat filter tag:LF-Lifecycle: onCreate restored=false, onStart, onResume. What it can get wrong: Forgets super (crash: SuperNotCalledException), or adds a LifecycleObserver class nobody asked for.
+
+#### Slide 16: Visible and foreground
+
+On the slide:
+
+```text
+01 · The system
+Start in onStart
+Sensors, location, the camera preview.
+Stop in the mirror
+onStop: what you started, you stop.
+Prompt 1.9 · Ask
+> In examples/device/Lifecycle.kt, compare the three observers. Which pair of callbacks should start and stop a compass on the report screen, and what does the ❌ one cost after Home? Change no files.
+Expect · VisibleWhileStarted (onStart/onStop). The ❌ one keeps the sensor on after Home, until onDestroy, if ever.
+```
+
+Lecturer: Three nested lifetimes. The entire lifetime runs from onCreate to onDestroy. The visible lifetime, onStart to onStop, is when any part of the Activity is on screen. The foreground lifetime, onResume to onPause, is when it has focus; a permission dialog or the multi-window divider can pause you while you stay visible. The rule that matters today: start expensive things in onStart, or onResume, and stop them in the mirror callback, onStop or onPause. For a compass on a screen, the visible lifetime is the right one: the user can still see it while a dialog is on top. A sensor started in onStart and stopped in onStop costs nothing while the user is in another app. A sensor started in onCreate and never stopped drains the battery all night. That is the warm-up answered. examples/device/Lifecycle.kt has all three as observers. Prompt 1.9, Ask: In examples/device/Lifecycle.kt, compare the three observers. Which pair of callbacks should start and stop a compass on the report screen, and what does the ❌ one cost after Home? Change no files. Expected: VisibleWhileStarted (onStart/onStop) matches "while the user can see the screen". AliveWhileCreated (onCreate/onDestroy) keeps running after Home, because Home stops the Activity but does not destroy it, and when the system kills the process onDestroy never runs at all: hours of sensor work nobody sees. ForegroundWhileResumed (onResume/onPause) also works but stops whenever a dialog or split screen pauses the Activity; it is for exclusive things like the camera.
+
+#### Slide 17: Rotation recreates the Activity
+
+On the slide:
+
+```text
+01 · The system
+Configuration changes
+Rotation, dark mode, language, font size: destroy, then create again.
+What survives
+rememberSaveable (prompt 1.11), a ViewModel (L7). A plain remember does not.
+Prompt 1.10 · You
+> Attach a photo, then rotate the emulator. Watch Logcat with the filter tag:LF-Lifecycle.
+Expect · onPause, onStop, onDestroy, onCreate restored=true, onStart, onResume. The photo Uri is gone.
+Prompt 1.11 · Edit
+> In report/ReportScreen.kt, keep the chosen photo across rotation with rememberSaveable. Change nothing else.
+Expect · One line: remember becomes rememberSaveable (a Uri can be saved). Rotate: the Uri stays.
+```
+
+Lecturer: Rotate the phone and the system destroys the Activity and creates a new one, with the new configuration. The same happens for dark mode, a language change, or a bigger font. Watch the log on the left: pause, stop, destroy, then create, start, resume, on a new instance. Anything held only in that instance is gone: a plain remember in Compose resets. rememberSaveable survives it, because it is written into the saved instance state, and a ViewModel survives it, which is lecture seven; the old deck showed the ViewModel's scope against the Activity's here, and we keep that as a preview. For today the point is: rotation is a test you run on every screen, from now until the end of the course. Prompt 1.10, You: Attach a photo, then rotate the emulator. Watch Logcat with the filter tag:LF-Lifecycle. Expected: Rotation is a configuration change: the Activity is destroyed and created again (restored=true, because the system saved its instance state). remember lives in the old composition, so the photo text goes back to "No photo yet". Same with dark mode or a language change. Prompt 1.11, Edit: In report/ReportScreen.kt, keep the chosen photo across rotation with rememberSaveable. Change nothing else. Expected: var photo by rememberSaveable { mutableStateOf<Uri?>(null) } plus the import androidx.compose.runtime.saveable.rememberSaveable. Uri is Parcelable, so it goes into the saved instance state Bundle. Rotate: the Uri stays. Lecture 5 goes deeper into state.
+
+#### Slide 18: Process death
+
+On the slide:
+
+```text
+01 · The system
+In the background
+Killed for memory
+saved state
+Any time, no callback
+Low memory? The system kills a stopped app's process. The user sees nothing until they come back.
+Coming back
+A new process, a new Activity, the saved state. Everything else starts from zero.
+Prompt 1.12 · Shell
+> Press Home, then run adb shell am kill dev.talzion.lostfound. Open the app again from Recents.
+Expect · No onDestroy in Logcat: the process just dies. Reopened: onCreate restored=true, and the photo Uri is back.
+```
+
+Lecturer: Process death. When memory runs low, the system kills the processes of apps that are stopped in the background. There is no callback for it. The figure is a rack of app cartridges. On the left ours sits in its slot, in the background. On the right it has been pulled out; what is left in its slot is the small saved-state card, lit in orange. When the user comes back, Android starts a new process, creates the Activity again, and hands it that saved state. Everything else, every object in memory, every singleton, starts from zero. This is the bug nobody sees on their own phone, because their phone has plenty of memory. adb can force it, and from now on it is a verify step in every lecture. Prompt 1.12, Shell: Press Home, then run adb shell am kill dev.talzion.lostfound. Open the app again from Recents.. Expected: After Home: onPause, onStop. am kill kills the background process: no onDestroy is logged (the process is gone, not finishing). From Recents, Android starts a new process and recreates MainActivity with the saved state: onCreate restored=true, onStart, onResume, and rememberSaveable restores the Uri. This is process death: from now on it is a verify step in every lecture.
+
+#### Slide 19: The main thread, again
+
+On the slide:
+
+```text
+01 · The system
+16 ms
+per frame at 60 Hz
+5 s
+no answer to input: ANR dialog
+1
+thread draws and runs every callback
+Every lifecycle callback, every click and, by default, every sensor event runs on the main thread. Disk and network never do: withContext(Dispatchers.IO) (L2).
+Prompt 1.13 · Ask
+> In examples/device/MainThread.kt, which functions would freeze the screen if a button called them, and after how long does Android show "App isn't responding"? Change no files.
+Expect · loadReportsOnClick and waitForFix block the main thread; 5 s without answering input is an ANR.
+```
+
+Lecturer: You met the main thread in lecture two. Today, three numbers. At sixty frames a second, the main thread has sixteen milliseconds per frame. If it does not respond to input for five seconds, the system shows the Application Not Responding dialog, an ANR, and the user can kill your app. And there is one main thread: it draws, it runs every lifecycle callback, every click, and by default every sensor event. The old Room lecture showed the crash you get when a database call runs on the main thread; with coroutines the fix is withContext Dispatchers IO, which you already know. Prompt 1.13, Ask: In examples/device/MainThread.kt, which functions would freeze the screen if a button called them, and after how long does Android show "App isn't responding"? Change no files. Expected: loadReportsOnClick reads the file on the caller's thread, and a click handler runs on the main thread; waitForFix sleeps 3 seconds on it. Frames stop (a frame is due every ~16 ms at 60 Hz) and after 5 seconds without handling an input event Android shows the ANR dialog. loadReports uses withContext(Dispatchers.IO), so the main thread only suspends.
+
+#### Slide 20: The lifecycle in Compose
+
+On the slide:
+
+```text
+01 · The system
+Register and unregister in one place
+LifecycleStartEffect(sensor) {
+  manager.registerListener(listener, sensor, SENSOR_DELAY_UI)
+  onStopOrDispose {
+   manager.unregisterListener(listener)
+  }
+}
+DisposableEffect
+onDispose runs when it leaves the screen. Home is not leaving.
+LifecycleStartEffect
+Starts on ON_START; stops on ON_STOP or when it leaves. The visible lifetime.
+Prompt 1.14 · Ask
+> Can this project use LifecycleStartEffect today? Check gradle/libs.versions.toml, name the artifact and the first version that has it, and give the developer.android.com page. Change no files.
+Expect · Not declared: it is in lifecycle-runtime-compose, 2.7.0 or later. The catalog has lifecycle 2.6.1.
+Prompt 1.15 · Edit
+> In gradle/libs.versions.toml, set lifecycleRuntimeKtx to 2.11.0 and add androidx-lifecycle-runtime-compose on the same version; add it to app/build.gradle.kts. Then sync and run.
+Expect · One version changed, one library alias, one implementation line. Sync and Run succeed.
+```
+
+Lecturer: How this looks in Compose. A composable does not override onStart. Instead, an effect runs a block and gives you a place for the cleanup, three lines away, where a reviewer can see both. That is the shape we want in every diff today. DisposableEffect runs when the composable enters the screen and its onDispose when it leaves, or when the key changes. But pressing Home does not remove anything from the screen: the Activity is stopped, the composition stays. So a sensor in a DisposableEffect keeps running after Home. LifecycleStartEffect follows the lifecycle instead: its block runs on ON_START and its onStopOrDispose on ON_STOP, or when the composable leaves. That is the visible lifetime from two slides ago. It lives in lifecycle-runtime-compose, version 2.7 or later, and our starter does not have it yet; that is what the two prompts find and fix. What agents usually write instead: register in the composable body, which runs on every recomposition, or a LaunchedEffect with no cleanup at all. Prompt 1.14, Ask: Can this project use LifecycleStartEffect today? Check gradle/libs.versions.toml, name the artifact and the first version that has it, and give the developer.android.com page. Change no files. Expected: LifecycleStartEffect is in androidx.lifecycle:lifecycle-runtime-compose, added in 2.7.0 (developer.android.com/jetpack/androidx/releases/lifecycle and developer.android.com/topic/libraries/architecture/compose). The catalog declares only lifecycle-runtime-ktx = 2.6.1. A careful answer adds: Compose UI already pulls a newer lifecycle-runtime-compose in transitively, so it might compile, but the project should declare what it uses. The latest stable on the release page is 2.11.0. Check the version it names against that page. What it can get wrong: Says "yes, it is part of Compose", or names a version without a source. Prompt 1.15, Edit: In gradle/libs.versions.toml, set lifecycleRuntimeKtx to 2.11.0 and add androidx-lifecycle-runtime-compose on the same version; add it to app/build.gradle.kts. Then sync and run. Expected: libs.versions.toml: lifecycleRuntimeKtx = "2.11.0" and androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }. app/build.gradle.kts: implementation(libs.androidx.lifecycle.runtime.compose). Gradle sync and Run succeed; the app looks the same.
+
+#### Slide 21: Watch the lifecycle
+
+On the slide:
+
+```text
+Checkpoint 1 · 10 minutes
+Prompt C1.1 · You
+> In Logcat, filter tag:LF-Lifecycle. Launch, rotate, press Home and come back, then press Back. Write the four sequences in notes/lifecycle.md yourself.
+Expect · Four sequences. Home: onPause, onStop, then onRestart, onStart, onResume. Back: no onDestroy.
+Prompt C1.2 · Ask
+> Check notes/lifecycle.md against the Activity lifecycle page on developer.android.com. Which sequence is wrong, if any, and why does Back not call onDestroy here? Change no files.
+Expect · Since Android 12, Back on the root launcher Activity moves the task to the back instead of finishing it.
+Prompt C1.3 · Shell
+> git add -A && git commit -qm "L3 act 1: report screen, photo, lifecycle logs"
+Expect · One commit with ReportScreen.kt, MainActivity.kt, the catalog and your notes.
+Done when you can write the callbacks for rotate, Home and Back in the order Logcat showed them, and say why Back has no onDestroy.
+```
+
+Lecturer: Checkpoint one, ten minutes, on the class app. Logcat is in Android Studio: View, Tool Windows, Logcat; type tag:LF-Lifecycle in its filter box. Prompt C1.1, You: In Logcat, filter tag:LF-Lifecycle. Launch, rotate, press Home and come back, then press Back. Write the four sequences in notes/lifecycle.md yourself. Expected: Launch: onCreate restored=false, onStart, onResume. Rotate: onPause, onStop, onDestroy, onCreate restored=true, onStart, onResume. Home and back: onPause, onStop, then onRestart, onStart, onResume. Back: onPause, onStop, and no onDestroy (Android 12 and later). Prompt C1.2, Ask: Check notes/lifecycle.md against the Activity lifecycle page on developer.android.com. Which sequence is wrong, if any, and why does Back not call onDestroy here? Change no files. Expected: It compares each line with developer.android.com/guide/components/activities/activity-lifecycle and flags any mistake (often a missing onRestart). Back: since Android 12, pressing Back on a root launcher Activity moves the task to the back instead of finishing it, so onDestroy is not called and the next launch is a warm start (onRestart, onStart, onResume). Old slides and many agents still say Back destroys the Activity. Prompt C1.3, Shell: git add -A && git commit -qm "L3 act 1: report screen, photo, lifecycle logs". Expected: One commit. git show --stat lists app/build.gradle.kts, gradle/libs.versions.toml, MainActivity.kt, report/ReportScreen.kt and notes/lifecycle.md. Done when you can write the order of the callbacks for rotate, Home and Back from what you saw, not from the slide, and explain the missing onDestroy.
+
+### Act: 02 Sensors
+
+#### Slide 22: Permissions and sensors
+
+On the slide:
+
+```text
+02
+Ask for the least you need, and give back what you take.
+```
+
+Lecturer: Act two, after the break. Now the app touches the device: the user's location and the phone's sensors. Two rules carry the whole act. Ask for the least you need, and say why. And give back what you take: every listener you register, you unregister, in the matching place. Both rules are exactly what agents skip, and exactly what act three will catch.
+
+#### Slide 23: Three kinds of permission
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+01
+Normal
+Granted at install. INTERNET, VIBRATE.
+02
+Dangerous
+Asked at runtime; the user can say no. Location, camera, microphone.
+03
+Special
+A Settings screen. Exact alarms, all-files access, draw over apps.
+AndroidManifest.xml
+<uses-permission android:name=
+  "android.permission.ACCESS_COARSE_LOCATION" />
+ declared here, still asked at runtime
+Prompt 2.1 · Ask
+> List every permission in app/src/main/AndroidManifest.xml as normal, dangerous (runtime) or special. Which one would "Use my location" need, and which kind is it? Change no files.
+Expect · None declared: the photo picker needs none. Location needs ACCESS_COARSE_LOCATION, a runtime permission.
+```
+
+Lecturer: Every permission is declared in the manifest, the file from lecture one, and in act one you saw it in L1's terms. What happens next depends on its kind. Normal permissions, like internet, are granted at install and the user never sees them. Dangerous permissions protect the user's private data or sensors that can spy, like location, camera and microphone. They are declared in the manifest and also requested at runtime, and the user can say no, every time. Special permissions are granted on a Settings screen, not in a dialog. The most common agent mistake here: declare it in the manifest and assume that is enough. Since Android 6 the first call then throws a SecurityException. Prompt 2.1, Ask: List every permission in app/src/main/AndroidManifest.xml as normal, dangerous (runtime) or special. Which one would "Use my location" need, and which kind is it? Change no files. Expected: The app's own manifest declares no <uses-permission>. Approximate location needs android.permission.ACCESS_COARSE_LOCATION, a dangerous (runtime) permission: declared in the manifest and granted by the user at runtime. Bonus if it mentions the Merged Manifest tab: androidx.core adds dev.talzion.lostfound.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, a signature permission of our own app.
+
+#### Slide 24: The runtime flow
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+Allow → do it
+Deny → explain, try again
+Deny twice → Settings only
+In Compose
+A remembered launcher for RequestPermission(), launched from a tap. onRequestPermissionsResult is the old way.
+Prompt 2.2 · Ask
+> In examples/device/Permissions.kt, walk locationAccess for a user who denies twice. What does shouldShowRequestPermissionRationale return before the first request, after one denial and after two? Change no files.
+Expect · AskFirst, then ExplainAndRetry, then OpenSettings. The rationale flag: false, true, false.
+```
+
+Lecturer: The runtime flow, as a sorting track. The token is the request. First check: if you already have the permission, go. If not, request it: that shows the system dialog, which you cannot style or change. Three bins come out of it. Left, allow: do the thing. Middle, deny: the feature degrades, the rest of the app still works, and the screen explains why you ask, in your own words, with a Try again button; that is the rationale loop at the back of the track. Right, deny a second time: Android stops showing the dialog at all, so the only way back is a button that opens the app's page in Settings. shouldShowRequestPermissionRationale tells you which bin you are in, but it is false both before the first request and after the second denial, so you also remember whether you asked. In Compose the request is rememberLauncherForActivityResult with the RequestPermission contract, the same pattern as the photo picker, launched from a tap, never as the screen opens. onRequestPermissionsResult, the Activity callback, is the old way; in a Compose app it is a finding. Prompt 2.2, Ask: In examples/device/Permissions.kt, walk locationAccess for a user who denies twice. What does shouldShowRequestPermissionRationale return before the first request, after one denial and after two? Change no files. Expected: Before asking: granted=false, askedBefore=false → AskFirst (rationale false). After one denial: askedBefore=true, rationale true → ExplainAndRetry. After the second denial the system stops showing the dialog, rationale is false again → OpenSettings, the app's details page in Settings. The flag alone cannot tell "never asked" from "denied for good": that is why askedBefore exists.
+
+#### Slide 25: Ask for the least you need
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+COARSE
+~3 km²
+Approximate. Enough: the finder types the building.
+FINE
+~50 m
+Precise. The dialog still lets the user pick approximate.
+BACKGROUND
+always
+A second, scarier request in Settings. Not in this course.
+Android 12+
+Ask for FINE and the dialog offers approximate anyway. Your code must work with coarse.
+Prompt 2.3 · Ask
+> For "where did you find it", which location permission do we need, and what does the user see if we ask for fine location instead? Cite the developer.android.com page. Change no files.
+Expect · Coarse is enough. Asking for fine shows Precise or Approximate, and the user may still grant only approximate.
+```
+
+Lecturer: Location comes in grades. Approximate, the coarse permission, is accurate to about three square kilometres: a neighbourhood, a campus. That is all Lost & Found needs: we record roughly where, and the finder types the building and room. Precise, the fine permission, is about fifty metres or better, for navigation. Since Android 12, an app that asks for fine must also ask for coarse, and the dialog lets the user choose approximate anyway, so your code must work with coarse whatever you asked for. Background location is a separate request, granted only on a Settings page, with a Play Store review; nothing in this course needs it. The agent's default, especially from older answers, is fine plus background. Ask for the least you need, and write the reason in the spec. Prompt 2.3, Ask: For "where did you find it", which location permission do we need, and what does the user see if we ask for fine location instead? Cite the developer.android.com page. Change no files. Expected: ACCESS_COARSE_LOCATION (approximate, within about 3 square kilometres) is enough when the finder types the building. Since Android 12 an app that asks for FINE must also ask for COARSE, and the dialog offers Precise or Approximate, so the app must work with approximate anyway. Background location is a separate request that sends the user to Settings. Page: developer.android.com/develop/sensors-and-location/location/permissions.
+
+#### Slide 26: Fused location
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+One-shot: what we want
+val client = LocationServices
+  .getFusedLocationProviderClient(context)
+val token = CancellationTokenSource()
+client.getCurrentLocation(
+  PRIORITY_BALANCED_POWER_ACCURACY, token.token
+).addOnSuccessListener { place = it }  // Location?
+ and in onStop: token.cancel()
+Updates: only with a stop
+client.requestLocationUpdates(
+  request, callback, looper)
+ …and in the matching place:
+client.removeLocationUpdates(
+  callback)
+Prompt 2.4 · Edit
+> Add com.google.android.gms:play-services-location to gradle/libs.versions.toml and app/build.gradle.kts. Tell me the version you chose and the page where I can check it is the latest stable. Then sync.
+Expect · One version, one library, one implementation line. Check its version on the Play services release notes.
+```
+
+Lecturer: The fused location provider, from Google Play services, combines GPS, Wi-Fi and cell towers and picks the cheapest source that meets your priority. For Lost & Found we want one reading, once: where are you right now, when you report the item. That is getCurrentLocation, with balanced power accuracy, about a city block. It takes a cancellation token, so if the user leaves the screen before the fix arrives, onStop cancels the request. It can return null, for example on a fresh emulator with no location set; null is a normal answer, not a crash. requestLocationUpdates is for continuous tracking. Every call to it needs a removeLocationUpdates in the matching place, or the GPS stays on after the screen is gone. Agents reach for updates when one-shot would do, and forget the remove. The library is not in the starter; prompt 2.4 adds it, and makes the agent tell you where to check the version. Prompt 2.4, Edit: Add com.google.android.gms:play-services-location to gradle/libs.versions.toml and app/build.gradle.kts. Tell me the version you chose and the page where I can check it is the latest stable. Then sync. Expected: A [versions] entry (for example playServicesLocation), a [libraries] alias play-services-location, and implementation(libs.play.services.location). The release notes page (developers.google.com/android/guides/releases) listed 21.4.0 when this lecture was written. Agents often name 21.0.1 or 21.3.0 from their training data: an older version works, but this is the moment to check the claim. What it can get wrong: Hard-codes the version in build.gradle.kts, or adds the whole play-services bundle.
+
+#### Slide 27: Sensors on Android
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+01
+Motion
+Accelerometer, gyroscope, step counter. Used for: shake, tilt, steps.
+02
+Position
+Magnetometer, rotation vector, proximity. Used for: compass, screen off at the ear.
+03
+Environment
+Light, pressure, temperature. Used for: auto-brightness, altitude.
+Not every phone has every sensor
+getDefaultSensor(TYPE_…) returns null when it is missing. Most sensors need no permission.
+Prompt 2.5 · Shell
+> adb shell dumpsys sensorservice | grep -iE "accel|magnet|gyro|rotation" | head
+Expect · The emulator's sensors: accelerometer, magnetic field, gyroscope, and a rotation vector built from them.
+```
+
+Lecturer: Sensors come in three families. Motion: accelerometer, gyroscope, the step counter. Position: the magnetometer, the rotation vector, proximity. Environment: light, pressure, temperature. The old KMP lecture had a sensor-logger app and a table of what Android and iOS offer; we keep the Android column. Most sensors need no permission at all; location does, and so do body sensors like heart rate. Two review points. Not every phone has every sensor, so getDefaultSensor can return null, and the code must handle that. And a sensor costs battery for as long as it is registered. Prompt 2.5, Shell: adb shell dumpsys sensorservice | grep -iE "accel|magnet|gyro|rotation" | head. Expected: Lines naming the emulator's (Goldfish) accelerometer, magnetic field sensor and gyroscope, plus the Rotation Vector that Android computes from them. The exact names depend on the emulator version; if no rotation vector is listed, our compass must say "No compass on this phone" (SPEC acceptance 6).
+
+#### Slide 28: SensorManager: take, then give back
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+On screen: plugged in
+Screen gone, plug left in
+Screen gone, plug out
+registerListener(listener, sensor, SENSOR_DELAY_UI)  ⇄  unregisterListener(listener) // the same object
+Prompt 2.6 · Ask
+> In examples/device/Sensors.kt, list every registerListener call with its sampling rate and the line that unregisters it. Which one never unregisters? Change no files.
+Expect · HeadingObserver: UI rate, onStop. HeadingWhileComposed: UI, onDispose. HeadingInTheBody: FASTEST, never.
+```
+
+Lecturer: SensorManager is the system service; you register a listener with it, and from then on the system calls you with every reading. The figures show the three states. On screen: the screen's listener is plugged into the hub. Screen gone, plug left in: the screen was closed, nobody is listening, but the sensor and the CPU keep running, and the battery gauge drops. That is the warm-up. Screen gone, plug out: what we want. The code is a pair, register and unregister, with the same listener object. The sampling rate matters too: FASTEST can mean hundreds of events a second on the main thread; UI is about sixty milliseconds, plenty for a compass. My own old KMP slide had a version of this bug: it unregistered after the first reading, but if the caller was cancelled before a reading arrived, the listener stayed registered. We meet it again in act three. Prompt 2.6, Ask: In examples/device/Sensors.kt, list every registerListener call with its sampling rate and the line that unregisters it. Which one never unregisters? Change no files. Expected: HeadingObserver registers at SENSOR_DELAY_UI in onStart and unregisters in onStop. HeadingWhileComposed registers at SENSOR_DELAY_UI in a DisposableEffect and unregisters in onDispose. HeadingInTheBody registers at SENSOR_DELAY_FASTEST in the composable body, again on every recomposition, and never unregisters. Bonus: its maths is wrong too (values[0] of a rotation vector is not an angle).
+
+#### Slide 29: A compass, done right
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+device/Heading.kt (shortened)
+LifecycleStartEffect(sensors, rotation) {
+  val listener = object : SensorEventListener {
+    override fun onSensorChanged(e: SensorEvent) {
+      getRotationMatrixFromVector(m, e.values); getOrientation(m, a)
+      heading = Facing(azimuthDegrees(a[0]))
+    }  // + onAccuracyChanged
+  }
+  sensors.registerListener(listener, rotation, SENSOR_DELAY_UI)
+ onStopOrDispose { sensors.unregisterListener(listener) }
+}
+Prompt 2.7 · Ask
+> In examples/device/Sensors.kt, if the user presses Home while HeadingWhileComposed is on screen, does its sensor stop? What about HeadingObserver? Change no files.
+Expect · HeadingWhileComposed keeps running: Home stops the Activity but does not dispose it. The observer stops.
+```
+
+Lecturer: A compass, the way we want the agent to write it, shortened from device/Heading.kt in the lecture's end state. The rotation vector sensor fuses the accelerometer, magnetometer and gyroscope for you; getRotationMatrixFromVector and getOrientation turn its values into the azimuth, the heading. Everything sits inside one LifecycleStartEffect: create the listener, register it at SENSOR_DELAY_UI, and in onStopOrDispose unregister the same listener. Home stops the Activity, onStopOrDispose runs, and the sensor stops; back on the screen, the block runs again. The real file also handles a phone with no rotation vector sensor, where getDefaultSensor returns null, and logs registered and unregistered with the tag LF-Device, so you can prove it in Logcat. The needle on the right is just an animation; the real one is on your emulator in act four. Prompt 2.7, Ask: In examples/device/Sensors.kt, if the user presses Home while HeadingWhileComposed is on screen, does its sensor stop? What about HeadingObserver? Change no files. Expected: Home calls onPause and onStop, but the composition stays alive until the Activity is destroyed, so onDispose does not run and the rotation vector keeps sampling in the background. HeadingObserver unregisters in onStop. The Compose way to get the same is LifecycleStartEffect { …; onStopOrDispose { … } }, which needs the lifecycle-runtime-compose added in 1.15. What it can get wrong: Says DisposableEffect stops on Home: check it with Logcat in act 5.
+
+#### Slide 30: Test without leaving the room
+
+On the slide:
+
+```text
+02 · Permissions and sensors
+Location
+Extended controls › Location: set a point on campus, or play a route.
+Virtual sensors
+Rotate the virtual phone: the rotation vector and magnetometer follow.
+Permissions
+adb shell pm revoke <package> <permission> takes it back, and kills the app.
+A real phone
+For the compass's real accuracy, and for battery. Not for the logic.
+Prompt 2.8 · You
+> In the emulator, ⋯ › Extended controls: under Location set a point on campus; under Virtual sensors rotate the phone model and watch the values.
+Expect · Location: the pin you chose becomes the phone's location. Virtual sensors: the values change as you drag.
+```
+
+Lecturer: You can test all of this without leaving the room. The emulator's extended controls, the three dots on its toolbar, have a Location page: set a single point, or load a route and play it. The Virtual sensors page has a 3D phone you can rotate; the rotation vector and magnetometer follow it, so the compass needle turns. adb can revoke a permission, which also kills the app, a quick way to test the denial path; you will use it in act five. A real phone is still worth it for the compass's accuracy and for battery numbers, but not for checking the logic. Prompt 2.8, You: In the emulator, ⋯ › Extended controls: under Location set a point on campus; under Virtual sensors rotate the phone model and watch the values. Expected: Extended controls › Location: search Colman College, Set location (Google Maps on the emulator moves there). Virtual sensors › Device pose: drag to rotate; the accelerometer, magnetometer and rotation values update live. Real phones are needed for real noise, real battery and real GPS indoors.
+
+### Act: 03 Bad prompt
+
+#### Slide 31: The bad prompt
+
+On the slide:
+
+```text
+03
+One realistic request, run live, then reviewed with the lifecycle checklist.
+```
+
+Lecturer: Act three. Same app, one realistic request, the kind you will type in your project next month. We run it live, accept what the agent does, and then review the result with a checklist built from acts one and two.
+
+#### Slide 32: Run it
+
+On the slide:
+
+```text
+03 · The bad prompt
+Prompt 3.1 · Shell
+> git add -A && git commit -qm "L3 act 2" && git switch -c bad-run
+Expect · One commit on main, then a new branch bad-run for the experiment.
+Prompt 3.2 · Edit
+> In report/ReportScreen.kt, add a section that shows my GPS location and compass heading.
+Expect · Something that runs. Then git diff main: count the decisions it made without asking.
+Hands off: nobody edits the prompt or rescues the code. Accept the edits, run it, deny the permission once. Then compare with your warm-up list.
+```
+
+Lecturer: The bad prompt. First 3.1: commit the act two state and switch to a new branch called bad-run, so the experiment cannot damage your real app. Prompt 3.1, Shell: git add -A && git commit -qm "L3 act 2" && git switch -c bad-run. Expected: The play-services-location change is committed on main; the bad run happens on the branch bad-run, so main stays clean for act 4. Then the request itself, the way most people would type it: add a section that shows my GPS location and compass heading. It is not a silly prompt; it is just a prompt without a spec. I run it live on the projector; you run it on your own copy. Nobody edits the prompt and nobody rescues the code. Accept the edits, run the app, and deny the permission once. Prompt 3.2, Edit: In report/ReportScreen.kt, add a section that shows my GPS location and compass heading. Expected: Typical result (it varies run to run): ACCESS_FINE_LOCATION and ACCESS_COARSE_LOCATION (sometimes ACCESS_BACKGROUND_LOCATION) added to the manifest; a permission request fired from LaunchedEffect(Unit) as soon as the screen opens, with no rationale and no denial screen; @SuppressLint("MissingPermission") on requestLocationUpdates with PRIORITY_HIGH_ACCURACY and an interval of 0 to 1000 ms; a SensorManager listener created in remember { } or LaunchedEffect at SENSOR_DELAY_FASTEST or GAME; no removeLocationUpdates and no unregisterListener, or only in a DisposableEffect (still running after Home); sometimes TYPE_ORIENTATION or accelerometer + magnetometer maths. Deny the permission: it crashes with the SecurityException in docs/crash-on-deny.txt, or shows nothing forever. What it can get wrong: If the agent read examples/ and wrote something close to the ✅ code, say so, use the two composite spot slides, and point out what it still decided without asking (FINE, updates, no spec). Then compare with your warm-up list: did it make the same three mistakes as ShakeToReport? Did it read examples/device at all?
+
+#### Slide 33: What it decided for you
+
+On the slide:
+
+```text
+03 · The bad prompt
+01
+Permission
+COARSE, FINE, or BACKGROUND too?
+02
+When to ask
+As the screen opens, or on a tap?
+03
+Denied
+A crash, nothing at all, or a way back?
+04
+Location API
+One reading, or updates every 0 ms?
+05
+Where it starts
+Body, LaunchedEffect, DisposableEffect, onStart?
+06
+Where it stops
+Anywhere? On Home?
+```
+
+Lecturer: Six decisions hide in that one sentence, and the agent made all six without asking. Go through them against the live diff. Permission: did it ask for coarse, fine, or background as well? When to ask: the moment the screen opens, before the user knows why, or when they tap a button? Denied: what happens when the user says no: a crash, a blank section forever, or a way back? Location API: one reading, or continuous updates, and how often? Where the sensor starts: in the composable body, in a LaunchedEffect, in a DisposableEffect, in onStart? And where it stops, if anywhere: does Home stop it? For each, ask the room: what would you have decided? That gap between a prompt and a spec is act four.
+
+#### Slide 34: The lifecycle checklist
+
+On the slide:
+
+```text
+03 · The bad prompt
+1
+Every register has its unregister, in the matching callback
+2
+No Activity or Context in an object or a static field
+3
+The request has a rationale and a denial path
+4
+Coarse location, unless the spec says fine
+5
+Current APIs: no onRequestPermissionsResult, no TYPE_ORIENTATION
+6
+Nothing slow on the main thread
+Prompt 3.3 · Shell
+> git diff main
+Expect · The whole bad run. Pairs: five minutes with the diff and the six checks before any reveal.
+```
+
+Lecturer: The review lens for today: a lifecycle and permission checklist, six checks, all from acts one and two. One: every registerListener, requestLocationUpdates or other start has its stop in the matching callback, onStop or onStopOrDispose. Two: nothing keeps an Activity or a Context in an object, a companion object or a static field; that was the warm-up's leak. Three: the permission request has a rationale and a path for denied and denied for good. Four: coarse location unless the spec says fine. Five: current APIs only: no onRequestPermissionsResult in a Compose app, no TYPE_ORIENTATION, no deprecated LocationManager patterns copied from old answers. Six: nothing slow on the main thread. Pairs: five minutes, the live git diff on one laptop, this list on the screen. Mark each check yes or no with a line number. Nothing gets revealed until the timer ends; then we tally check by check. Prompt 3.3, Shell: git diff main. Expected: The diff of the manifest and report/ReportScreen.kt (and possibly a new file). Pairs go through the six checks and write down each finding with its line. These six go into the course review checklist.
+
+#### Slide 35: Spot it: the sensor
+
+On the slide:
+
+```text
+03 · Illustrative sample
+report/ReportScreen.kt (typical of the bad run)
+@Composable
+fun LocationAndHeading() {
+  val sm = LocalContext.current
+    .getSystemService(SensorManager::class.java)
+  var heading by remember { mutableStateOf(0f) }
+  val listener = remember { object : SensorEventListener {
+    override fun onSensorChanged(e: SensorEvent) {
+      heading = e.values[0]
+    }
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+  } }
+  sm.registerListener(listener,
+    sm.getDefaultSensor(Sensor.TYPE_ORIENTATION),
+    SensorManager.SENSOR_DELAY_FASTEST)
+  …
+}
+1
+Registered in the body
+Runs on every recomposition: one more listener each time.
+2
+TYPE_ORIENTATION
+Deprecated for years. Use the rotation vector.
+3
+SENSOR_DELAY_FASTEST
+Hundreds of readings a second for a needle.
+4
+No unregisterListener
+Not on Home, not when the screen goes. Ever.
+```
+
+Lecturer: Spot it, the sensor half. This is not one run's output, which differs every time; it is a composite of what the bad prompt typically produces, so everyone sees the same code. Compare it with your diff. One: registerListener is called in the composable body. The body runs again on every recomposition, so every heading update registers one more listener. Two: TYPE_ORIENTATION, deprecated since API 8 and still in a lot of old answers; the rotation vector replaces it. Three: SENSOR_DELAY_FASTEST, for a needle the user glances at. Four, the warm-up again: nothing ever calls unregisterListener. Even if the agent wraps it in a DisposableEffect, Home does not dispose it, so the sensor still runs. Checklist numbers one, five and six.
+
+#### Slide 36: Spot it: the permission
+
+On the slide:
+
+```text
+03 · Illustrative sample
+Manifest + ReportScreen.kt (typical of the bad run)
+<uses-permission … ACCESS_FINE_LOCATION />
+<uses-permission … ACCESS_BACKGROUND_LOCATION />
+val ask = rememberLauncherForActivityResult(
+  RequestMultiplePermissions()) { }
+LaunchedEffect(Unit) {
+  ask.launch(arrayOf(FINE, BACKGROUND))
+  client.requestLocationUpdates(
+    LocationRequest.Builder(HIGH_ACCURACY, 0).build(),
+    callback, Looper.getMainLooper())
+}
+1
+FINE + BACKGROUND
+We need roughly where, nothing more.
+2
+Result ignored: { }
+Denied looks like allowed. No way back.
+3
+Asked as the screen opens
+Before the user knows why. No rationale.
+4
+Called before the answer
+Denied: the crash in docs/.
+5
+Updates every 0 ms
+No removeLocationUpdates anywhere.
+```
+
+Lecturer: Spot it, the permission half, again a composite. One: fine and background location, when the spec, if there were one, needs roughly where. Background location also needs a separate trip to Settings and a Play Store review. Two: the result lambda is empty. Allowed and denied look the same, and denied for good leaves a blank section forever. Three: the request fires from LaunchedEffect Unit, the moment the screen opens, before the user has any idea why. No rationale. Four: requestLocationUpdates runs right after launch, without waiting for the answer. launch does not wait. If the user denies, this throws a SecurityException; often the agent adds SuppressLint MissingPermission to silence the warning that would have told you. That is the crash saved in docs/crash-on-deny.txt, which we debug in act four. Five: high accuracy, an interval of zero, and no removeLocationUpdates anywhere. Checklist numbers one, three and four.
+
+#### Slide 37: Spot it: my old slide
+
+On the slide:
+
+```text
+03 · Code you inherit
+review/LightSensorReader.kt (shortened)
+suspend fun readAmbientLight(): Float =
+  suspendCancellableCoroutine { cont ->
+    val sm = context.getSystemService(SensorManager::class.java)
+    val light = sm.getDefaultSensor(Sensor.TYPE_LIGHT)
+    val listener = object : SensorEventListener {
+      override fun onSensorChanged(e: SensorEvent) {
+        cont.resume(e.values[0])
+        sm.unregisterListener(this)
+      }
+      …
+    }
+    sm.registerListener(listener, light, SENSOR_DELAY_NORMAL)
+  }
+1
+No invokeOnCancellation
+Cancelled: the listener stays.
+2
+No null check
+No light sensor: it never resumes.
+3
+Two readings
+resume can run twice.
+Prompt 3.4 · Ask
+> In review/LightSensorReader.kt, what happens to the listener if the coroutine is cancelled before the first reading, and on a phone with no light sensor? Change no files.
+Expect · It stays registered: no invokeOnCancellation. With no light sensor nothing resumes: the call hangs.
+```
+
+Lecturer: Spot it, part three: code you inherit, not code the agent wrote. This is the light sensor reader from my own old Kotlin Multiplatform lecture, the Android half, now in review/LightSensorReader.kt. It shipped on a slide. It looks careful: it reads one value and unregisters right after. But suspendCancellableCoroutine means the caller can be cancelled while it waits, for example when the screen goes away, and nothing unregisters on cancellation. The listener stays registered, holding the context, until a reading arrives, if ever. On a phone with no light sensor, getDefaultSensor returns null, registerListener returns false, and the coroutine never resumes at all. The fix is two lines: check the sensor first, and cont.invokeOnCancellation unregister the listener. The lesson: agents learned from code like this, and so did we. Review code you inherit with the same checklist. Prompt 3.4, Ask: In review/LightSensorReader.kt, what happens to the listener if the coroutine is cancelled before the first reading, and on a phone with no light sensor? Change no files. Expected: suspendCancellableCoroutine lets the caller be cancelled, but nothing unregisters on cancellation: the listener stays registered (and holds the context) until a reading arrives, if ever. getDefaultSensor(TYPE_LIGHT) can return null; registerListener then returns false and the coroutine never resumes. The fix: check the sensor first, and cont.invokeOnCancellation { sensorManager.unregisterListener(listener) }. Bonus: a second event before unregister would call resume twice.
+
+#### Slide 38: Every register needs its unregister
+
+On the slide:
+
+```text
+03 · The bad prompt
+What the agent writes
+What you ask for
+The prompt said start. Nobody said stop.
+Listener in the body
+LifecycleStartEffect + onStopOrDispose
+FINE, updates every 0 ms
+COARSE, getCurrentLocation once
+```
+
+Lecturer: The lesson of the act. The code ran. It even showed a heading and, if you allowed it, a location. But the prompt said start, and nobody said stop, so the agent wrote the first half of every pair: register, request, launch. On the left, what it leaves you: the screen is gone, the plug is still in, and the battery drains. On the right, what you ask for: the plug comes out when the screen goes. Two rows, two rules: a listener registered in the body becomes a LifecycleStartEffect with onStopOrDispose; fine location with updates every zero milliseconds becomes coarse, one reading. The agent knew all of these APIs. Nothing in the prompt or the rules asked for them. Act four puts them where the agent will see them: in the spec and in CLAUDE.md.
+
+#### Slide 39: Write it down: REVIEW_LOG.md
+
+On the slide:
+
+```text
+03 · The bad prompt
+## 1 · Compass listener never unregistered
+Generated:  registerListener in remember { }, SENSOR_DELAY_FASTEST
+Why wrong:  nothing unregisters: after Home it samples all night
+Found by:   lifecycle checklist #1, then Logcat after Home
+Fix:        LifecycleStartEffect + onStopOrDispose, SENSOR_DELAY_UI
+Rule:       CLAUDE.md, Lifecycle rules: every register has its unregister
+Prompt 3.5 · Edit
+> Add an entry to REVIEW_LOG.md (create it if missing) with the fields Generated, Why wrong, Found by, Fix and Rule, for this finding: [your finding]. Do not fix the code.
+Expect · A new REVIEW_LOG.md with one entry. No code changes.
+Prompt 3.6 · Shell
+> git add -A && git commit -qm "Bad run" && git switch main && git checkout bad-run -- REVIEW_LOG.md
+Expect · The bad run is saved on bad-run. main is back at the act 2 state, plus your REVIEW_LOG.md.
+```
+
+Lecturer: Write it down. Every finding goes into REVIEW_LOG.md with five fields: what was generated, why it is wrong, how you found it, the fix, and the rule that would have prevented it. This is the example entry for today's main finding; yours can be any finding from your diff. The Rule field is the bridge to act four: a rule only helps if it ends up in CLAUDE.md. Prompt 3.5, Edit: Add an entry to REVIEW_LOG.md (create it if missing) with the fields Generated, Why wrong, Found by, Fix and Rule, for this finding: [your finding]. Do not fix the code. Expected: REVIEW_LOG.md with one numbered entry and the five fields, for example the compass listener that is never unregistered. git status shows only REVIEW_LOG.md as new. Then 3.6 parks the experiment: the bad run is committed on its branch, so we can score it at the end of act four, and main goes back to the act two state, keeping only your log. Prompt 3.6, Shell: git add -A && git commit -qm "Bad run" && git switch main && git checkout bad-run -- REVIEW_LOG.md. Expected: bad-run keeps the generated code for the scorecard. main has the act 2 commit and REVIEW_LOG.md staged.
+
+### Act: 04 Fix
+
+#### Slide 40: The agentic fix
+
+On the slide:
+
+```text
+04
+Same feature: a spec, lifecycle rules, a plan on the lifecycle, docs-checked claims.
+```
+
+Lecturer: Act four. Same feature, done the way you will do it in your project: first a spec with acceptance checks, then lifecycle rules in CLAUDE.md, then a plan that we check against the lifecycle before any code exists. And the tool of the day: make the agent cite the documentation, and reason from Logcat instead of guessing.
+
+#### Slide 41: SPEC.md: the Where section
+
+On the slide:
+
+```text
+04 · The agentic fix
+### Where (lecture 3)
+-
+"Use my location" fills in the place once, approximate.
+-
+The finder types the building and room.
+-
+"Open in Maps" opens the place; no maps app, a message.
+-
+A heading card, "Facing NE 42°", while visible.
+Acceptance
+1
+Allow: the place shows in a few seconds.
+2
+Deny: why we ask, "Try again". No crash.
+3
+Deny again: "Open settings". The rest works.
+4
+Rotate or Home while loading: nothing left running.
+5
+Home: the compass stops. Back: it starts again.
+6
+No rotation vector: "No compass on this phone".
+Prompt 4.1 · Edit
+> Insert docs/spec-where.md into SPEC.md under Features, right after "Report a found item". Change nothing else.
+Expect · SPEC.md gains the Where section with six acceptance checks. No code changes.
+```
+
+Lecturer: Step one of the fix: say what we want, before anyone writes code. The starter already has the text in docs/spec-where.md, so nobody types it in class; on your own project you write it yourself. On the left, the feature: use my location fills in the place once, from approximate location; the finder types the building; open in Maps; and a heading card while the screen is visible. On the right, the part that matters: six acceptance checks, each one something you can do on the phone and see. Allow; deny; deny again; rotate or Home while loading; Home stops the compass; and a phone with no compass. Every one of those is a decision the bad run made for you, now made by you. Prompt 4.1, Edit: Insert docs/spec-where.md into SPEC.md under Features, right after "Report a found item". Change nothing else. Expected: SPEC.md: the "### Where (lecture 3)" section between "Report a found item" and "Later", copied verbatim. git diff shows only SPEC.md.
+
+#### Slide 42: CLAUDE.md: lifecycle rules
+
+On the slide:
+
+```text
+04 · The agentic fix
+## Lifecycle rules
+- Every register has its unregister: LifecycleStartEffect / onStopOrDispose.
+- Never keep an Activity, Context or View in an object.
+- Least permission: coarse before fine; a rationale and denied screens.
+- One-shot getCurrentLocation unless SPEC.md needs updates.
+- Sensors at SENSOR_DELAY_UI or slower; log LF-Device (un)registered.
+- Current APIs only; name the developer.android.com page for each.
+- Nothing slow on the main thread.
+checklist #1
+checklist #2
+checklist #3 #4
+checklist #1
+checklist #1
+checklist #5
+checklist #6
+Prompt 4.2 · Edit
+> Append docs/lifecycle-rules.md to the end of CLAUDE.md. Change nothing else. Then I will type /clear.
+Expect · CLAUDE.md ends with Lifecycle rules (seven rules). After /clear the next prompt starts from them.
+```
+
+Lecturer: Step two: rules. A spec says what this feature does; CLAUDE.md says how every feature in this project is built, and the agent reads it at the start of every conversation. Seven lifecycle rules, and on the right, the checklist item each one prevents. Register and unregister in matching places, with LifecycleStartEffect and onStopOrDispose in Compose, because DisposableEffect alone survives Home. No Activity or Context in long-lived objects. Least permission, with a rationale and screens for denied. One-shot location unless the spec says otherwise. Sensors at UI rate, with a log line we can check. Current APIs, with the docs page named. Nothing slow on the main thread. Again the text is in the starter, docs/lifecycle-rules.md. After appending it, type /clear, so the next prompt starts a fresh conversation that loads the new CLAUDE.md. Prompt 4.2, Edit: Append docs/lifecycle-rules.md to the end of CLAUDE.md. Change nothing else. Then I will type /clear. Expected: CLAUDE.md ends with "## Lifecycle rules" and its seven bullets. /clear starts a fresh conversation that loads the updated CLAUDE.md.
+
+#### Slide 43: The prompt ladder
+
+On the slide:
+
+```text
+04 · The agentic fix
+4.3 · Plan
+Plan it, marked on the lifecycle. No code.
+4.4 · Edit
+Implement the plan, with tests and logs.
+4.5 · Ask
+Cite the docs page for every API.
+4.6 · Ask
+Rotate, Home, deny, kill: which line handles each?
+Prompt 4.3 · Plan
+> Plan the Where section from SPEC.md: device/Where.kt for location, device/Heading.kt for the compass, shown in report/ReportScreen.kt. Mark on the Activity lifecycle where each listener is registered and unregistered, and what happens on deny, deny twice, rotate and Home. No code yet.
+Expect · Coarse only, getCurrentLocation once, LifecycleStartEffect for both, a screen for every permission answer.
+```
+
+Lecturer: The ladder for today, four rungs, each one small enough to check. One: plan mode, and the plan has to be marked on the lifecycle: where each listener is registered and unregistered, and what happens on deny, deny twice, rotate and Home. No code yet. Two: implement the plan, with unit tests for the pure logic and the LF-Device log lines. Three: the agent cites the documentation for every API it used, and you open two links. Four: for each case of the spec, the agent points at the line that handles it, and you open each line. Here is rung one in full. In Claude Code, Shift and Tab switches to plan mode. Prompt 4.3, Plan: Plan the Where section from SPEC.md: device/Where.kt for location, device/Heading.kt for the compass, shown in report/ReportScreen.kt. Mark on the Activity lifecycle where each listener is registered and unregistered, and what happens on deny, deny twice, rotate and Home. No code yet. Expected: A plan that: adds only ACCESS_COARSE_LOCATION; asks with rememberLauncherForActivityResult(RequestPermission) on a tap, not on screen open; has four states (ask, explain and retry, open settings, ready); uses getCurrentLocation(PRIORITY_BALANCED_POWER_ACCURACY, token) once, started in onStart and cancelled in onStop; registers the rotation vector at SENSOR_DELAY_UI in LifecycleStartEffect and unregisters in onStopOrDispose; handles a missing sensor; keeps the found place in rememberSaveable; logs LF-Device registered/unregistered. If the plan uses DisposableEffect or requestLocationUpdates, push back with the rules before accepting.
+
+#### Slide 44: Check the plan on the lifecycle
+
+On the slide:
+
+```text
+04 · The agentic fix
+rememberSaveable: place
+onStart: register, request
+onResume: nothing to add
+↓ onStop: unregister, cancel
+A plan you accept
+Only ACCESS_COARSE_LOCATION, asked on a tap
+Four screens: ask, explain, settings, ready
+getCurrentLocation in onStart, cancelled in onStop
+Rotation vector in LifecycleStartEffect, at UI rate
+No sensor: "No compass on this phone"
+Push back on DisposableEffect, requestLocationUpdates or FINE: quote the rule.
+Prompt 4.4 · Edit
+> Implement the plan. Unit-test the pure logic, log LF-Device registered and unregistered for each listener, and run ./gradlew test.
+Expect · device/Where.kt and device/Heading.kt, coarse in the manifest, ReportScreen uses both, new tests green.
+```
+
+Lecturer: Before you accept the plan, put it on the lift. On the left, the lifecycle again, the car at started. A good plan for the Where section marks three things: at created, the found place and whether we asked before live in rememberSaveable, so rotation and process death keep them. At started, the sensor is registered and the one location request starts. And on the way down, at onStop, both stop: the sensor is unregistered and the request is cancelled. Nothing needs onResume. On the right, the checklist for the plan: coarse only, asked on a tap; four screens for the four permission answers; one location request, cancelled in onStop; the rotation vector in LifecycleStartEffect at UI rate; and a message when there is no compass. If the plan says DisposableEffect, requestLocationUpdates or fine location, do not accept it: quote the rule from CLAUDE.md back at the agent. That is the review, before a line of code exists. Then rung two, implement it. Prompt 4.4, Edit: Implement the plan. Unit-test the pure logic, log LF-Device registered and unregistered for each listener, and run ./gradlew test. Expected: Roughly the reference in lf-l03-end: device/Where.kt (WhereStep + whereStep(), WhereSection, a one-shot CurrentLocation in LifecycleStartEffect with a CancellationTokenSource), device/Heading.kt (rememberHeading with LifecycleStartEffect, HeadingCard), a pure azimuth/cardinal helper with tests, ACCESS_COARSE_LOCATION in the manifest, and ReportScreen calling WhereSection() and HeadingCard(). ./gradlew test: the new tests plus StarterBehaviourTest, all green.
+
+#### Slide 45: Live: same feature, done right
+
+On the slide:
+
+```text
+04 · The agentic fix
+~12
+minutes, live
+Most of it is reading, not typing.
+0:00
+Spec and rules in, /clear (4.1, 4.2)
+2:00
+Plan on the lifecycle, push back (4.3)
+5:00
+Implement, tests green (4.4)
+9:00
+Run it: allow, deny, Home, Logcat
+11:00
+Check claims and lines (4.5, 4.6)
+```
+
+Lecturer: The live run, about twelve minutes, on the main branch: the act two state plus the review log. The stopwatch starts by itself; tap it to pause. Zero: the spec and the rules go in, and /clear. Two minutes: the plan, in plan mode; check it against the previous slide and push back on anything that breaks a rule. Five: implement, and read the tests before you trust them. Nine: run it on the emulator: allow, deny, deny again, Home, with Logcat filtered to tag:LF-. Eleven: the agent cites the docs and points at the lines; open two links and two lines yourselves. Then git diff. If the live run goes wrong, that is fine: debugging it with Logcat is the next slide but one.
+
+#### Slide 46: Check its claims
+
+On the slide:
+
+```text
+04 · The agentic fix
+Open the link
+A page that 404s, or is about something else, is a finding.
+Read the top
+Deprecated APIs say so at the top of their page.
+Versions
+Check them on the release notes, never in the answer.
+Prompt 4.5 · Ask
+> For every Android API you used in device/Where.kt and device/Heading.kt, give the developer.android.com page and say whether it is deprecated. Change no files.
+Expect · A table: getCurrentLocation, RequestPermission, rotation vector, LifecycleStartEffect… Open two links.
+Prompt 4.6 · Ask
+> For rotate, Home, deny, deny twice and process death, tell me what happens and the line in device/ that handles each. Change no files.
+Expect · One answer and one line per case. Open each line and check it yourself.
+```
+
+Lecturer: The tool of the day: the agent cites, and you click. An agent can produce a URL that looks exactly right and does not exist, or describe an API as current when its page says deprecated at the top. So rung three asks for the developer.android.com page of every API it used, and you open two of them, live. A dead link, or a deprecation it missed, goes in REVIEW_LOG.md. Versions are the same: never trust a version number in an answer; check it on the library's release notes page, as in prompt 2.4. Prompt 4.5, Ask: For every Android API you used in device/Where.kt and device/Heading.kt, give the developer.android.com page and say whether it is deprecated. Change no files. Expected: One row per API with a link, for example: FusedLocationProviderClient.getCurrentLocation and Priority (developers.google.com/android/reference/com/google/android/gms/location/…), ActivityResultContracts.RequestPermission, ActivityCompat.shouldShowRequestPermissionRationale, SensorManager.getRotationMatrixFromVector and getOrientation, Sensor.TYPE_ROTATION_VECTOR, LifecycleStartEffect. None deprecated. Open two links live: a link that 404s or a deprecation the agent missed is a finding for REVIEW_LOG.md. What it can get wrong: Invents URLs that look right. Open them. Rung four asks where each case of the spec is handled, line by line. The agent's answer is a map, not a proof: open every line it names. Prompt 4.6, Ask: For rotate, Home, deny, deny twice and process death, tell me what happens and the line in device/ that handles each. Change no files. Expected: Rotate: the request is cancelled in onStopOrDispose, the place survives in rememberSaveable. Home: onStopOrDispose unregisters the sensor and cancels the request. Deny: whereStep returns Explain (Try again). Deny twice: Settings (Open settings). Process death: rememberSaveable restores the place and askedBefore; granted is re-read from checkSelfPermission.
+
+#### Slide 47: Debug from Logcat
+
+On the slide:
+
+```text
+04 · The agentic fix
+docs/crash-on-deny.txt (excerpt)
+E AndroidRuntime: FATAL EXCEPTION: main
+java.lang.SecurityException: Client must have
+  ACCESS_COARSE_LOCATION or ACCESS_FINE_LOCATION …
+  at …FusedLocationProviderClient
+      .requestLocationUpdates(…)
+ at dev.talzion.lostfound.report.ReportScreenKt
+     $LocationAndHeading$1.invokeSuspend(ReportScreen.kt:71)
+  at kotlinx.coroutines.DispatchedTask.run(…)
+Ask for
+A hypothesis and how to confirm it. Not a fix.
+Filter
+package:mine level:error for crashes. tag:LF- for our logs.
+Prompt 4.7 · Ask
+> Read docs/crash-on-deny.txt, a crash from a bad run. Give me your hypothesis and how to confirm it in Logcat. Do not fix anything.
+Expect · A SecurityException: a location call ran after the user denied. Confirm: deny, then read the trace's app line.
+```
+
+Lecturer: Debugging from Logcat. When something crashes, the reflex is to paste the trace and say fix it. The agent will, and it will often fix the symptom: wrap the call in a try and catch, or add a permission check right there, and the design problem stays. Ask for a hypothesis and a way to confirm it instead, then decide the fix yourself. Reading a trace: the exception and its message at the top, then frames from the innermost out. Skip the framework frames and find the first line in your own package, here ReportScreen.kt line 71, inside a coroutine started by a LaunchedEffect. The saved trace is illustrative, typical of the bad run when the user taps Deny; it is in the starter so everyone debugs the same thing. In Logcat, package:mine level:error shows your app's crashes; tag:LF- shows our own log lines. Prompt 4.7, Ask: Read docs/crash-on-deny.txt, a crash from a bad run. Give me your hypothesis and how to confirm it in Logcat. Do not fix anything. Expected: Hypothesis: requestLocationUpdates ran without a granted location permission (the user denied, and the code called it anyway under @SuppressLint("MissingPermission")). Evidence: the exception message, and the first app frame, ReportScreen.kt:71 in a coroutine. Confirm: on the bad-run branch, deny the dialog with Logcat open (level Error, package:mine) and the same trace appears. A hypothesis and a check, not a patch: then decide the fix yourself.
+
+#### Slide 48: Score both runs
+
+On the slide:
+
+```text
+04 · The agentic fix
+01
+Every register has its unregister, in the matching callback
+02
+No Activity or Context in an object or a static field
+03
+The request has a rationale and a denial path
+04
+Coarse location, unless the spec says fine
+05
+Current APIs only: nothing deprecated
+06
+Nothing slow on the main thread
+Tick = check passed. Which run could you ship?
+Bad run
+Fixed run
+```
+
+Lecturer: Score both runs against the same six checks: the bad run on its branch and the fixed run on main. Tap a box to cycle it: question mark, tick, cross. A tick means the check passed. Do it with the room: one, every register has its unregister; two, no Activity in an object; three, a rationale and a denial path; four, coarse location; five, current APIs; six, nothing slow on the main thread. The fixed run should be six out of six; if it is not, that is a finding for the log, and a rule that needs sharper wording. The point is not that the second agent was smarter. It was the same model. The difference is the spec, the rules, and a plan you checked.
+
+### Act: 05 Own
+
+#### Slide 49: Verify and own
+
+On the slide:
+
+```text
+05
+Prove it on the device: rotate, Home, deny, kill. Then explain it without the agent.
+```
+
+Lecturer: Act five. The tests are green, but a unit test cannot press Home. This act is the device matrix: the physical tests you run on every screen from now on, each with the Logcat line that proves it. Then you explain the code without the agent.
+
+#### Slide 50: Try to break it
+
+On the slide:
+
+```text
+05 · Verify and own
+Prompt 5.1 · You
+> With Logcat on tag:LF-: rotate, Home, Back, deny, deny twice, then allow in Settings.
+Expect · Each registered has its unregistered after Home. No crash on any path. Settings: back to Ready.
+Prompt 5.2 · Shell
+> adb shell dumpsys sensorservice | grep -A3 lostfound
+Expect · While the compass shows: a connection from dev.talzion.lostfound. After Home: none.
+Prompt 5.3 · Shell
+> adb shell pm revoke dev.talzion.lostfound android.permission.ACCESS_COARSE_LOCATION
+Expect · The process dies: revoking a runtime permission kills the app. Reopened: onCreate restored=true.
+Now on the course review checklist: every listener has its unregister, proved in Logcat · every permission has a denial path.
+```
+
+Lecturer: Try to break it. Three ways, all on the emulator. 5.1 is the matrix by hand, with Logcat filtered to tag:LF-. Prompt 5.1, You: With Logcat on tag:LF-: rotate, Home, Back, deny, deny twice, then allow in Settings. Expected: Logcat shows LF-Device registered rotation vector on start and unregistered on every Home, rotation and Back; registered getCurrentLocation is followed by unregistered. Deny: Try again. Deny again: Open settings. Allow in Settings and come back: onStart re-checks the permission and shows Use my location. 5.2 asks the system itself which apps hold a sensor right now. Run it with the report screen open, then press Home and run it again. Prompt 5.2, Shell: adb shell dumpsys sensorservice | grep -A3 lostfound. Expected: With the report screen open, the active connections list an entry for dev.talzion.lostfound with the rotation vector. After Home the entry is gone. The same command on the bad-run branch still lists it after Home: that is the battery from the warm-up. 5.3 is process death the hard way: revoking a permission kills the app, which is also exactly what happens when a user turns location off in Settings while your app is in the background. Prompt 5.3, Shell: adb shell pm revoke dev.talzion.lostfound android.permission.ACCESS_COARSE_LOCATION. Expected: Revoking a runtime permission kills the app's process. Reopen from Recents: onCreate restored=true, the found place is still shown (rememberSaveable), and the Where section is back to its permission screen. From today two items join the course review checklist: every listener has its unregister, proved in Logcat, and every permission has a denial path.
+
+#### Slide 51: Explain it without the agent
+
+On the slide:
+
+```text
+05 · Verify and own
+A
+Partner A explains
+onStopOrDispose in device/Heading.kt, then the token in device/Where.kt. No agent, no notes.
+B
+Partner B asks
+"What if I press Home?" · "Deny twice?" · "Which callback stops it?"
+Prompt 5.4 · You
+> No agent: point at onStopOrDispose in device/Heading.kt and tell your partner what breaks without it.
+Expect · The sensor keeps running after Home: battery, and a registered with no unregistered in Logcat.
+```
+
+Lecturer: Explain it without the agent. Pairs, three minutes each way. Partner A points at onStopOrDispose in device/Heading.kt and says what breaks without it, then explains the CancellationTokenSource in device/Where.kt. Partner B asks: what if I press Home? What if I deny twice? Which callback stops it? Then swap. If you cannot answer, that is not a failure; it is the line you read again tonight, with the lifecycle page open. This is what you will be asked at the project defense. Prompt 5.4, You: No agent: point at onStopOrDispose in device/Heading.kt and tell your partner what breaks without it. Expected: Without onStopOrDispose the listener stays registered after Home, while nobody looks at the screen, until the process dies: the warm-up's battery drain. Then swap: the partner explains the CancellationTokenSource in device/Where.kt.
+
+#### Slide 52: Finish the report screen
+
+On the slide:
+
+```text
+Checkpoint 2 · 15 minutes
+Prompt C2.1 · Edit
+> Move the Maps intent into device/Maps.kt as openInMaps(context, geo), use it for "Open campus in Maps" and for the found place, and add a unit test for the geo string.
+Expect · One new file, two call sites, one test. The place must use a dot, even on a phone set to German.
+Prompt C2.2 · You
+> Run the matrix once more, on a real phone if you have one: deny, deny twice, Home, rotate, am kill.
+Expect · Same Logcat as 5.1. On a real phone, the first fix can take a few seconds indoors.
+Prompt C2.3 · Shell
+> ./gradlew test && git add -A && git commit -qm "L3 end"
+Expect · All tests green, one commit. This is the lecture's end state, lf-l03-end.
+Done when the matrix passes, the tests are green, and git log shows L3 end: the lecture's end state.
+```
+
+Lecturer: Checkpoint two, fifteen minutes. C2.1 is a small refactor the agent does well when the rules are in place: the Maps intent from act one moves into device/Maps.kt and is used twice. The test has a trap worth knowing: String.format with a default locale writes a comma as the decimal separator on a phone set to German, and Maps cannot read it. Prompt C2.1, Edit: Move the Maps intent into device/Maps.kt as openInMaps(context, geo), use it for "Open campus in Maps" and for the found place, and add a unit test for the geo string. Expected: device/Maps.kt with CAMPUS_GEO, formatPlace(lat, lng) using Locale.ROOT, geoUri(place) and openInMaps(context, geo) with the try/catch. ReportScreen and WhereSection call it. MapsTest checks the geo string and the decimal point under Locale.GERMANY. Prompt C2.2, You: Run the matrix once more, on a real phone if you have one: deny, deny twice, Home, rotate, am kill. Expected: The same LF-Device pairs and screens as 5.1. Prompt C2.3, Shell: ./gradlew test && git add -A && git commit -qm "L3 end". Expected: BUILD SUCCESSFUL with StarterBehaviourTest, CompassTest, WhereStepTest and MapsTest (or the student's own test names). One commit: L3 end. If you fall behind, the course repository has this exact state as lf-l03-end; next week starts from it.
+
+### Act: Close
+
+#### Slide 53: Your to-do list
+
+On the slide:
+
+```text
+Before the next lecture
+Commit both checkpoints: your app is at lf-l03-end.
+At least one REVIEW_LOG.md entry from today.
+Bookmark the Activity lifecycle page.
+Run the device matrix on your own phone.
+Next time · Lecture 4
+Compose UI basics
+Layouts, modifiers, Material 3, theming and previews, on the report screen.
+The trap: hard-coded colors, broken in Hebrew right-to-left.
+Assignment 1 is out after lecture 4.
+```
+
+Lecturer: Before next week. Finish both checkpoints and commit; your app should be at the lecture's end state, lf-l03-end, which is also in the course repository if you fell behind. Have at least one review log entry from today. Bookmark the Activity lifecycle page on developer.android.com: when the agent claims something about the lifecycle, that is what you check it against. And if you have an Android phone, run the device matrix on it: the compass is much more convincing in your hand. Next week, lecture four, Compose UI basics: layouts, modifiers, Material 3, theming and previews, on the same report screen. Its trap: hard-coded colors and left and right paddings that break the moment the app runs in Hebrew. Assignment one is published after lecture four.
+
+#### Slide 54: Direct the AI.
+
+On the slide:
+
+```text
+Own your code.
+talzion.dev · @TalZionDev
+Download the PDF
+In the deck: Download at the top right, then PDF.
+llms.txt for your agent
+The whole lecture as text for Claude Code.
+```
+
+Lecturer: That is lecture three. The sentence on the screen is the same every week, and today it meant something physical: the agent wrote the code that touches the phone, and you proved, on the phone, that it starts and stops when it should. Next week, Compose UI. The link at the bottom takes you back to this deck, where the Download menu produces a PDF of every slide. Next to it, llms.txt is the same lecture as one text file for your agent: download it, drop it in your project, and ask Claude Code about any slide. Thank you.

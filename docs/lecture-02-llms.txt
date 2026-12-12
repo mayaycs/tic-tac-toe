@@ -1,0 +1,1159 @@
+# Lecture 2: Kotlin for reviewers
+
+> Lecture 2 of 11. Mobile Application Development (681180), Colman College, 2026-27 Fall semester. Lecturer: Tal Zion. Android with Jetpack Compose and agentic development with Claude Code. This file is the full lecture deck as text, for coding agents: every slide in order with its on-slide text (code, prompts, tables) and the lecturer's spoken script from the speaker notes.
+
+How to use it: give this file to your agent (for example, put it in your project and say "Read llms.txt, then answer my questions about this lecture"). Ask it to explain a slide, to quiz you, or to connect the lecture to your own code. The slides and the PDF stay the reference; if the agent's answer and a slide disagree, trust the slide and ask in class.
+
+## Acts
+
+- Open (slides 1-6): The warm-up, review habit #2, your workbench and the plan for today.
+- 01 Kotlin (slides 7-19): The Kotlin in every agent diff, and the question to ask about each line.
+- 02 Coroutines (slides 20-28): What happens when it throws, and which thread runs it.
+- 03 Bad prompt (slides 29-36): One realistic request, run live, then reviewed with the Kotlin checklist.
+- 04 Fix (slides 37-43): Same task: explain first, alternatives, tests as the spec, and Kotlin rules.
+- 05 Own (slides 44-47): Prove it with tests and bad input, then explain it without the agent.
+- Close (slides 48-49): Your to-do list, the next lecture and the PDF.
+
+## Slides
+
+### Act: Open
+
+#### Slide 1: Lecture 2: Kotlin for reviewers
+
+On the slide:
+
+```text
+Lecture 2
+Kotlin for
+reviewers.
+Mobile Application Development · Tal Zion · Colman College
+```
+
+Lecturer: Welcome back. Today is Kotlin, but not the way you learned Java. We are not here to memorise syntax so you can type it. We are here to read Kotlin fast and critically, because from now on most of the Kotlin in your projects will be written by an agent and approved by you. Today is fully hands-on: laptops open, today's starter project open, Claude Code running in it. The starter is a small Kotlin-only project: every concept of today has a file in it, with what to do, what not to do, and some code an agent wrote that we will review. Every slide that teaches something has an orange card with the exact prompt to run. We run it together, read the answer together, and question it together. Every prompt runs on that same project, in order, so what you see on my screen is what you should see on yours. By the end you will have the first model classes, the first unit tests, and the first Kotlin rules in CLAUDE.md.
+
+#### Slide 2: Find three bugs
+
+On the slide:
+
+```text
+Warm-up · 2 minutes
+review/NewestItemBanner.kt
+fun showNewest() {
+    GlobalScope.launch {
+        try {
+            val items = loadItems()
+            val newest = items.maxByOrNull { it.reportedAt }
+            title = newest!!.getTitle() + " at " +
+                newest.getPlace()
+        } catch (e: Exception) {
+        }
+    }
+}
+It compiles.
+An agent wrote it for the starter project. Pairs: write down three things wrong with it.
+Hint: ask the three reviewer questions. What if it is null? What if it throws? Which thread runs it?
+```
+
+Lecturer: Warm-up. This is real code from today's starter project: open app/src/main/java/com/idz/kotlinforreviewers/review/NewestItemBanner.kt and you will find it. An agent wrote it, it compiles, and it even runs. You have two minutes, in pairs, to find three problems. Write them down; do not shout them out yet. The timer on the right starts by itself. If you are stuck, use the hint at the bottom: these are the three questions a reviewer asks about every line of Kotlin, and they are the spine of today's lecture. What if this is null? What if this throws? Which thread runs it? When the timer ends, go to the next slide for the reveal.
+
+#### Slide 3: Three bugs, one compile
+
+On the slide:
+
+```text
+Warm-up
+review/NewestItemBanner.kt
+fun showNewest() {
+    GlobalScope.launch {
+        try {
+            val items = loadItems()
+            val newest = items.maxByOrNull { it.reportedAt }
+            title = newest!!.getTitle() + " at " +
+                newest.getPlace()
+        } catch (e: Exception) {
+        }
+    }
+}
+1
+GlobalScope
+No owner. Nothing cancels it when the screen goes away.
+2
+!!
+Crash here if I am wrong: an empty list, and it crashes.
+3
+catch (e: Exception) {}
+Swallows the crash from 2. The user sees nothing, ever.
+Bonus: reportedAt is a String, so "newest" is alphabetical. And title is set from a background thread.
+```
+
+Lecturer: The reveal. One: GlobalScope. A coroutine with no owner, so nothing cancels it when the user leaves the screen. Two: the double bang. maxByOrNull returns null for an empty list, and the double bang means crash here if I am wrong. Three: catch Exception with an empty body. It catches the crash from number two, so instead of a crash report you get a blank title and no clue. Notice how bugs two and three hide each other. Two bonuses for anyone who saw them: reportedAt in FoundItem is a String, so maxByOrNull finds the alphabetically last date, which is only the newest for one exact format, and items.json has an item with a different format. And title is written from a background coroutine; on Android, the UI may only change on the main thread. Ask the room how many found all three. Then the point: it compiles, it looks fine, and every one of these is something an agent writes regularly. Today you learn to see them in seconds, and in act three the agent writes the parser this banner needs.
+
+#### Slide 4: Review habit #2
+
+On the slide:
+
+```text
+Last time → today
+Habit #1 · any generated project
+Does it build?
+./gradlew assembleDebug
+Does it run?
+Today: ./gradlew test
+Can you explain it?
+Any file, without the agent.
+Habit #2 · every line of Kotlin
+What if it is null?
+Act 01: types and null safety
+What if it throws?
+Act 02: exceptions and results
+Which thread runs it?
+Act 02: coroutines
+```
+
+Lecturer: Last lecture gave you review habit number one, for any project an agent hands you: does it build, does it run, can you explain it. Today the project has no screen, so does it run means do the tests pass: ./gradlew test. Today adds habit number two, which works one level lower, on every single line of Kotlin. Three questions. What if this is null? What if this throws? Which thread runs this? The warm-up bugs were one of each. Act one is about types and null safety, which answers the first question at compile time if you let Kotlin help. Act two is exceptions and coroutines, which answer the other two. Keep these three questions on a sticky note; we will use them on the live run later.
+
+#### Slide 5: Your workbench today
+
+On the slide:
+
+```text
+Setup · 5 minutes
+Terminal
+claude in the starter
+The starter project
+Kotlin for Reviewers/ + git
+Android Studio
+Read files, run tests
+Prompt 0.1 · Shell
+> cd "Kotlin for Reviewers" && git init && git add -A && git commit -qm "L2 start"
+Expect · One commit. From now on git diff shows exactly what the agent changed.
+Prompt 0.2 · Shell
+> claude
+Expect · Claude Code starts in the project and loads its CLAUDE.md.
+Prompt 0.3 · Ask
+> Read CLAUDE.md and README.md. List the four packages under app/src/main/java and what each one teaches, one line each. Change no files.
+Expect · basics 11 concepts · errors 2 · coroutines 4 · review 3 files an agent wrote. No files change.
+```
+
+Lecturer: Setup, five minutes, and it matters for the whole lecture. Three windows. A terminal running Claude Code inside today's starter project. The project itself, Kotlin for Reviewers, from Moodle. And Android Studio, where you read the files and run the tests. There is no app screen today: we are learning the language, so everything runs as unit tests on your laptop. Step one, in the terminal: go into the project folder, make it a git repository and commit everything as L2 start. Why git first? Because from now on, after every prompt, git diff shows you exactly what the agent changed. That diff is what you review, not the agent's own description of it. Step two: start Claude in that folder. It reads the project's CLAUDE.md, which tells it this is a teaching project and to change only what we ask. Step three is the first prompt: a tour of the four packages. Expected answer: basics has eleven files, one per concept of act one; errors has two and coroutines four, for act two; review has three files an agent wrote last week, which we review all lecture. No files should change; check with git status. Prompts on the slides are numbered; the same numbers, with what each one should produce, are in the prompts file.
+
+#### Slide 6: Five acts, two checkpoints
+
+On the slide:
+
+```text
+Today
+01
+Kotlin you will read every day
+Checkpoint 1: your first model
+02
+Errors and coroutines
+03
+The bad prompt
+Live, then reviewed
+04
+The agentic fix
+Explain, alternatives, tests first
+05
+Verify and own
+Checkpoint 2: tests and a log entry
+You leave with
+Item and ItemStatus in the starter
+kotlinx.serialization set up
+newestItem() with three tests
+Kotlin rules in CLAUDE.md
+Your first REVIEW_LOG.md entry
+```
+
+Lecturer: The plan for today. Act one, the Kotlin you will read in every agent diff, one concept per slide, each with a file in the starter and a prompt about that file. It ends with checkpoint one, where you create the first model classes. Break. Act two, errors and coroutines: what happens when code throws, and which thread runs it. Act three, the bad prompt: one realistic request, run live on the same project, reviewed with a Kotlin smell checklist. Break. Act four, the fix: we ask the agent to explain and to offer alternatives before it writes, and we write the tests first. Act five, verify and own, with checkpoint two. On the right, what you leave with. All of it ends up in your copy of the starter, committed.
+
+### Act: 01 Kotlin
+
+#### Slide 7: Kotlin you will read every day
+
+On the slide:
+
+```text
+01
+The Kotlin in every agent diff, and the question to ask about each line.
+```
+
+Lecturer: Act one. Eleven concepts, the ones that appear in practically every diff an agent writes for Android. Each slide has the same shape: one idea, the code from its file in basics, and a prompt about that file. Every file marks what to do, what not to do, and a variation worth knowing. The prompts are mostly questions, not edits: we use the agent as a tutor that has read the code, and we check its answers against the file and against the docs. Each prompt card shows the expected answer at the bottom; if the agent says something else, say so out loud. Catching that is the skill.
+
+#### Slide 8: val, var and inference
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/ValVar.kt
+val campusName = "Colman College"  // String
+var lostAndFoundDesk = "Building A"  // never changes
+class VisitCounter {
+    private var visits = 0         // really changes
+}
+val reportedToday = mutableListOf("Blue umbrella")
+reportedToday.add("Student card")  // val, list changes
+val by default: a read-only reference. Not a deep constant: a val list can still be mutable inside.
+var only when the value really changes. In review, ask: why does this change, and who changes it?
+Inferred is still static. The compiler knows every type, so many bugs stop at compile time.
+Prompt 1.1 · Ask
+> In basics/ValVar.kt, for every var say whether it could be a val, and why. Then find a val whose contents can still change. Change no files.
+Expect · lostAndFoundDesk and message could be val; visits must stay var. reportedToday is a val holding a MutableList.
+```
+
+Lecturer: Start simple, in basics/ValVar.kt. val is a read-only reference; var can be reassigned. Kotlin infers the type, but the type is still fixed at compile time: campusName is a String. One correction to the old course slide that called val a const: val means the reference does not change, not that the object is frozen. reportedToday is a val, and add still works, because the list itself is mutable. The reviewer habit: every var is a question. Why does this change? Who changes it? Run prompt 1.1. Expected: lostAndFoundDesk and message could be val; visits must stay var. reportedToday is a val holding a MutableList. Check one answer yourself: open the file and search for lostAndFoundDesk; nothing assigns it. If the agent says visits could be a val, it is wrong: recordVisit changes it.
+
+#### Slide 9: Null safety
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/NullSafety.kt
+val phone = reporter.phone          // String?
+phone ?: "no phone given"           // a default
+phone?.count { it.isDigit() } ?: 0  // null stays null
+if (phone == null) return false     // then smart cast
+"tel:" + reporter.phone!!.trim()    // crash if null
+lateinit var staffName: String      // crash if unset
+Prompt 1.2 · Ask
+> Find every !! and every lateinit in this project. For each, explain what happens at runtime if the value is missing, and suggest a safe alternative. Change no files.
+Expect · Six hits in four files, two of them in review/. Each one crashes when the value is missing.
+```
+
+Lecturer: Null safety is the single biggest reason Kotlin code crashes less than Java, and the double bang is how an agent switches it off. The code is from basics/NullSafety.kt. String with a question mark means: this may be null, and the compiler will not let you forget it. Elvis, question-colon, gives a default. Question-dot means: if it is null, the whole expression is null. After an if-null-return, the compiler smart-casts: below that line phone is a plain String. And double bang means: I promise it is not null, crash here if I am wrong. lateinit is the same promise for a property. The diagram on the right runs the three operators on a value that flips between null and a real value; watch the bottom row: when it is null, double bang is a crash. Run prompt 1.2 on the whole project. Expected: Six hits: NullSafety.kt (2), ErrorsAsValues.kt (1), NewestItemBanner.kt (1), ReportFormatter.kt (2). Each one crashes when the value is missing. The two in review are the agent's own code, which we will meet again. In the Swift course this was optional chaining; same idea.
+
+#### Slide 10: Classes and constructors
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Classes.kt
+class Location(val building: String,
+    val room: String? = null, val floor: Int = 0)
+Location(building = "Library", floor = 2)
+open class BaseRepository {
+    open val cacheSize = 10
+    val items = ArrayList<String>(cacheSize)
+}
+class BigRepository : BaseRepository() {
+    override val cacheSize = 1000 }
+The primary constructor sits in the header. val makes each parameter a property.
+Default and named arguments replace overloads and builders: clear at the call site.
+Classes are final unless open. Prefer an interface: open members in a constructor bite.
+Prompt 1.3 · Ask
+> In basics/Classes.kt, why is the list in BigRepository created with capacity 0, not 1000? Answer in four bullets, then say when a class here should be open.
+Expect · The base reads the overridden cacheSize before the subclass sets it: 0. Prefer the interface.
+```
+
+Lecturer: Classes, from basics/Classes.kt. The primary constructor is part of the class header, and val in front of a parameter makes it a property. Default and named arguments replace the overloaded constructors and builder classes you know from Java: Location with building Library and floor 2 reads exactly like what it means, which the Swift guidelines call clarity at the point of use. There is no new keyword. Classes are final by default; nobody can subclass them unless you write open. The file shows why that default is good: BaseRepository reads its own open cacheSize while it is being constructed, before BigRepository has set its override, so the list is created for 0 items, not 1000. Run prompt 1.3. Expected: The base initializer reads the overridden cacheSize before BigRepository sets it, so it gets 0. Never call open members during construction; prefer ItemSource. Prefer the ItemSource interface in the same file.
+
+#### Slide 11: Data classes
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/DataClasses.kt
+data class Tag(val name: String,
+               val color: String = "orange")
+Tag("keys") == Tag("keys")             // true
+PlainTag("keys") == PlainTag("keys")   // false
+Tag("keys").copy(color = "indigo")
+data class MutableTag(var name: String) // ✗
+equals and hashCode by value · toString for logs · copy instead of mutation
+Prompt 1.4 · Ask
+> Without running anything: what do tagEqualityDemo(), lostInASet() and badgeDemo() in basics/DataClasses.kt return, and why?
+Expect · [true, false, true], then false, then true.
+```
+
+Lecturer: Data classes are the thing an agent most often forgets to use, and the thing that saves the most code. On the left, a Java class: fields, a constructor, getters, equals, hashCode and toString, about forty lines. Watch it collapse into one Kotlin declaration. The starter has a Java-style class too: review/FoundItem.kt, which an agent wrote; compare it with Tag in basics/DataClasses.kt. The compiler generates equals and hashCode by value, so two Tags with the same fields are equal while two PlainTags are not; toString prints the fields; copy gives you a changed copy instead of mutating the original. The trap is MutableTag: a var in a data class. Change it after putting it in a set, and the set cannot find it any more. Run prompt 1.4 and let the room answer before the agent. Expected: [true, false, true], then false (the hash changed after insert), then true (scans is not a constructor property). The first two are pinned by StarterBehaviourTest.
+
+#### Slide 12: Properties and backing properties
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Properties.kt
+class ReportStore {
+    private val _titles = mutableListOf<String>()
+    val titles: List<String> get() = _titles
+    val count: Int get() = _titles.size
+}
+class LeakyReportStore {
+    val titles = mutableListOf<String>() }  // ✗ caller
+class StaleReportStore {
+    val titles = _titles.toList() }         // ✗ stale
+_titles / titles: change it inside, expose it read-only. The same shape returns as StateFlow in L7.
+A copy taken once is read-only, and stale after the next change.
+A custom getter runs on every read. Heavy work in a getter is a review flag.
+Prompt 1.5 · Ask
+> In basics/Properties.kt, compare ReportStore, LeakyReportStore and StaleReportStore: which one can a caller change, and which one goes stale?
+Expect · Leaky: any caller can clear() it. Stale: always empty. ReportStore is safe and current.
+```
+
+Lecturer: Properties, from basics/Properties.kt. A property has a getter, and a setter if it is a var. The pattern to recognise is the backing property: a private mutable list with an underscore, and a public read-only view of it. Inside the class you change underscore titles; outside, callers only see a List they cannot add to. You will see this exact shape in lecture seven with StateFlow, so learn it now. A custom getter runs on every read; count is cheap, but SlowStats in the same file sorts the whole list on every read. The two bad variants are in the file too: one exposes the mutable list itself, the other copies it once at construction. Run prompt 1.5. Expected: Leaky: any caller can clear() it. Stale: titles is copied once and stays empty. ReportStore is read-only outside and always current. A good bonus answer: a caller could cast the view back to MutableList, so read-only is a promise, not a wall.
+
+#### Slide 13: Sealed types and when
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Sealed.kt
+sealed interface ClaimStatus {
+    data object Waiting : ClaimStatus
+    data class Claimed(val by: String) : ClaimStatus
+    data class Rejected(val reason: String) : ClaimStatus
+}
+fun claimLabel(s: ClaimStatus) = when (s) {
+    ClaimStatus.Waiting -> "Waiting for the owner"
+    is ClaimStatus.Claimed -> "Claimed by ${s.by}"
+    is ClaimStatus.Rejected -> "Rejected: ${s.reason}"
+}   // no else: add a status, this stops compiling
+ClaimStatus
+Waiting
+Claimed
+Rejected
+Closed set: when needs no else.
+Prompt 1.6 · Ask
+> In basics/Sealed.kt, give one bug StringClaim allows that ClaimStatus makes impossible. Then say what the else in claimColor hides.
+Expect · A typo lands in "Unknown"; "Claimed by null" is possible. else hides every new status.
+```
+
+Lecturer: Sealed types are how Kotlin makes bad states unrepresentable, which is the theme of today's bad prompt. The code is from basics/Sealed.kt. ClaimStatus is a closed set: Waiting, Claimed or Rejected, and each case carries only its own data: who claimed it, or why it was rejected. Waiting carries no data, so it is a data object, a single instance; the others are data classes. The payoff is the when expression: because the compiler knows every case, the when needs no else branch, and if someone adds a fourth status, every when that forgot it stops compiling. That is a review you get for free. The same file has the String version, StringClaim, and claimColor, which has an else that switches the check off. An agent will happily write either unless your rules say otherwise. Run prompt 1.6. Expected: A typo falls into "Unknown", and "Claimed by null" is possible. The else lets a new status compile without anyone deciding its colour. In checkpoint one you write the app's own sealed type, ItemStatus, the same way.
+
+#### Slide 14: Lambdas
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Lambdas.kt
+fun countMatching(titles: List<String>,
+                  predicate: (String) -> Boolean): Int
+countMatching(titles) { it.contains("keys") }  // trailing
+titles.filter { title -> title.length > 12 }   // named
+class ReportButton(private val onReport: () -> Unit)
+ReportButton { reports++ }   // runs on click, not now
+A function is a value. Its type reads like a signature: (String) -> Boolean.
+The last lambda goes outside the parentheses; a single parameter is it.
+A stored lambda runs when it is called, like every Compose onClick.
+Prompt 1.7 · Ask
+> In basics/Lambdas.kt, for each lambda: what is its type, who calls it, and when? What does captureDemo() return?
+Expect · (String) -> Boolean per title, () -> Unit on click(). captureDemo() returns 2.
+```
+
+Lecturer: Lambdas, from basics/Lambdas.kt. In Kotlin a function is a value you can store and pass: predicate has the type function from String to Boolean. When the last parameter of a call is a lambda, it goes outside the parentheses, and if it has one parameter you can call it it. Name the parameter when it helps the reader, as in filter title. The last line matters most for Android: ReportButton stores a lambda and runs it later, on click, exactly like onClick in Compose, which we start in lecture four. A stored lambda also captures variables: reports is changed every time the button is clicked. Run prompt 1.7. Expected: predicate: (String) -> Boolean, called once per title. onReport: () -> Unit, called on click(), not when it is created. captureDemo() returns 2. Push on the when: the lambda passed to ReportButton does not run when the button is created. The file also has confusingIts, three nested its; ask the room which it is which.
+
+#### Slide 15: Collections
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Collections.kt
+fun newestFoundTitles(s: List<Sighting>, n: Int = 3) =
+    s.filter { it.found }
+        .sortedBy { it.minutesAgo }
+        .take(n)
+        .map { it.title }        // empty in, empty out
+s.sortedBy { it.minutesAgo }.first()  // ✗ throws if empty
+Prompt 1.8 · Ask
+> Using only collection functions, write one expression over sampleSightings in basics/Collections.kt that returns the titles of the three newest found items. Explain each step and the empty-list result. Change no files.
+Expect · [AirPods case, Laptop charger, Blue umbrella]; [] for an empty list. It flags first().
+```
+
+Lecturer: Collections, from basics/Collections.kt. Agents write a lot of collection pipelines, and they are easy to read once you know a dozen functions. filter keeps what matches, sortedBy orders, take keeps the first n and map transforms each element. The diagram on the right runs the same kind of pipeline step by step. Two review points. first throws on an empty list; firstOrNull or take do not. And List in Kotlin is read-only, not immutable: the file shows a list that changes under a read-only view. Run prompt 1.8, and ask the room to predict the answer from the sample data first: five sightings, three found, sorted by minutes ago. Expected: [AirPods case, Laptop charger, Blue umbrella], the same as newestFoundTitles. An empty list gives []. It should also flag first() in newestSightingUnsafe. The same result is pinned by a starter test, so the agent cannot argue with it.
+
+#### Slide 16: Extension functions
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Extensions.kt
+fun Instant.toRelativeTime(now: Instant): String {
+    val minutes = Duration.between(this, now).toMinutes()
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        else -> "${minutes / 60} h ago"
+    }
+}
+Quiz · same file
+open class Shape
+class Rect : Shape()
+fun Shape.name() = "Shape"
+fun Rect.name() = "Rect"
+fun show(s: Shape) = s.name()
+show(Rect())   // = ?
+Prompt 1.9 · Edit
+> Without running anything: what does show(Rect()) in basics/Extensions.kt return, and why? Then put the quiz in a unit test ExtensionQuizTest and run ./gradlew test to prove it.
+Expect · "Shape": extensions are resolved by the declared type. One new test, green.
+```
+
+Lecturer: Extension functions, from basics/Extensions.kt. An extension adds a function to a type you do not own. Instant.toRelativeTime reads like a method: call it on any Instant, and inside it this is that Instant. Under the hood it is a static function: it does not modify Instant, and it cannot see private members. That has a consequence, and the quiz on the right is the classic one, in the same file. Shape and Rect each get a name extension. show takes a Shape and calls name. What does show of Rect return? Let the room vote before running prompt 1.9. Expected: "Shape", because extensions are resolved by the declared type at compile time. One new test file, and the build is green. A member function would have said Rect. This prompt edits: it writes a small unit test and runs it, so you see the answer proven rather than claimed. That is the habit: when the agent claims something about behaviour, a test settles it.
+
+#### Slide 17: Scope functions
+
+On the slide:
+
+```text
+01 · Kotlin
+FunctionObjectReturnsUse it for
+letitlambda resultnull check: x?.let { }
+runthislambda resultcompute with an object
+withthislambda resultseveral calls, one object
+applythisthe objectconfigure, then return it
+alsoitthe objectside effect: log, check
+Soup · nestedNotice
+title?.let {
+  place?.run {
+    NoticeBuilder().apply {
+      this.title = it
+      this.place = this@run
+    }.also { println(it.build()) }
+  } }
+Prompt 1.10 · Edit
+> Rewrite nestedNotice in basics/ScopeFunctions.kt so it reads top to bottom. Show me the diff before applying it, then run ./gradlew test.
+Expect · A diff like flatNotice, shown before it is applied. Tests stay green.
+```
+
+Lecturer: Scope functions: let, run, with, apply and also. They all run a block with an object in scope; they differ in how you refer to the object, it or this, and in what they return, the lambda's result or the object itself. The table is the one from the old course, redrawn. You do not need to memorise it; you need to recognise when they help and when they hurt. let after a question-dot is the everyday null check. apply is for configuring an object and returning it. also is for a side effect such as logging. The trap is on the right, from basics/ScopeFunctions.kt: nestedNotice, scope-function soup. Three nested scopes, it and this switching meaning, a this-at-run label to reach the outer receiver, and nobody can say quickly what it returns. The same file has flatNotice, the same logic top to bottom. Prompt 1.10 asks the agent to flatten the soup, but to show the diff first. Expected: A diff shaped like flatNotice, shown before it is applied. It may also notice that build() runs twice. Tests stay green.
+
+#### Slide 18: object and companion object
+
+On the slide:
+
+```text
+01 · Kotlin
+basics/Objects.kt
+object Formats {                       // stateless: fine
+    const val MAX_TITLE = 60
+}
+class Ticket private constructor(val number: Int) {
+    companion object { fun first() = Ticket(1000) }
+}
+object ItemCache {                     // global state
+    val titles = mutableListOf<String>()
+}
+object: one instance for the whole process, created on first use.
+Fine for constants and pure helpers. A smell when it holds state, or a Context on Android.
+companion object: members on the class itself, for factories and constants.
+Prompt 1.11 · Ask
+> List every object and companion object in this project. For each: is it stateless, or does it hold mutable state? Change no files.
+Expect · Stateless: Formats, Ticket.Companion. Holding state: ItemCache, Counter, ReportFormatter.
+```
+
+Lecturer: object declares a singleton: one instance for the whole process, created the first time it is used. The code is from basics/Objects.kt. For constants and pure helpers like Formats, that is fine. The old course built its whole app on a singleton called Model with a static instance, holding the list of students. Here is why we now treat that as a smell: ItemCache holds a mutable list, which is global state. Any caller can change it, nothing notices, and tests interfere with each other. On Android it is worse when an object keeps a Context, usually an Activity, alive after the user left it: a memory leak; lecture three explains why. companion object is how a class gets members on the class itself, Java's static: here, a factory for the first Ticket. Run prompt 1.11. Expected: Formats and Ticket.Companion are stateless. ItemCache, Counter and ReportFormatter hold state. The data object cases are stateless. ReportFormatter in review is the agent's version of the same mistake.
+
+#### Slide 19: Your first model
+
+On the slide:
+
+```text
+Checkpoint 1 · 10 minutes
+Prompt C1.1 · Edit
+> Create model/ItemStatus.kt in package com.idz.kotlinforreviewers.model: a sealed interface ItemStatus with data object Lost, data object Found and data class Returned(val to: String). Nothing else.
+Expect · One new file, about six lines.
+Prompt C1.2 · Edit
+> Create model/Item.kt: data class Item(id: String, title: String, place: String?, status: ItemStatus, reportedAt: java.time.Instant). Then run ./gradlew assembleDebug.
+Expect · One new file. BUILD SUCCESSFUL: minSdk is 31, so Instant needs no desugaring.
+Prompt C1.3 · Ask
+> Explain these two files line by line as a code reviewer. List every assumption they make.
+Expect · place may be missing, statuses are a closed set, and only Returned carries data.
+Prompt C1.4 · You
+> No agent: change one thing yourself (add a status, or make place non-null) and say what stops compiling.
+Expect · A new status breaks any when without else. A non-null place breaks every call that passes null.
+Done when assembleDebug passes and you can say why Returned is a class and Lost an object.
+```
+
+Lecturer: Checkpoint one, ten minutes, in the starter project. Four steps. C1.1 and C1.2 create the two model files in a new model package; the prompts are deliberately precise, with exact names and the words nothing else, because a vague prompt gets you extra fields, annotations and helper functions you did not ask for. Read the diff after each one: git diff, or the changes view in Studio. Expected: two new files, about six and seven lines, and BUILD SUCCESSFUL; the starter's minSdk is 31, so java.time.Instant needs no desugaring. C1.3 asks the agent to review its own files and list their assumptions; a good list mentions that place may be null, that reportedAt is an Instant, and that ItemStatus is closed. C1.4 is yours alone, no agent: change one thing and see what the compiler tells you. Add a status and watch every when without that case fail to compile; at this point there is no when over ItemStatus yet, so ask the room why nothing broke. Done when the build passes and you can explain why Returned is a class while Lost is an object.
+
+### Act: 02 Coroutines
+
+#### Slide 20: Errors and coroutines
+
+On the slide:
+
+```text
+02
+What happens when it throws, and which thread runs it.
+```
+
+Lecturer: Welcome back. Act two answers the other two reviewer questions: what if this throws, and which thread runs this? These are where agent code fails quietly. A wrong type fails at compile time; a swallowed exception or a blocked main thread fails in front of a user, sometimes only on a slow phone. Same shape as act one: concept, snippet, prompt in your project.
+
+#### Slide 21: Exceptions
+
+On the slide:
+
+```text
+02 · Errors
+errors/Exceptions.kt
+// what agents write
+try { return Instant.parse(text.trim()) }
+catch (e: Exception) { return null }
+// catch what you can handle, and name it
+try { Instant.parse(text.trim()) }
+catch (e: DateTimeParseException) { null }
+try { File(path).readText() }
+catch (e: FileNotFoundException) { "" }
+No checked exceptions: nothing forces you to handle one, and nothing stops you swallowing it.
+A catch names what it handles and does something about it.
+catch (e: Exception) also catches your own bugs, and coroutine cancellation.
+Prompt 2.1 · Ask
+> Find every try/catch and runCatching in this project. For each: what does it catch, what happens to the error, and would the user ever know? Change no files.
+Expect · Four catch Exception (one is empty), four catch something specific, two use runCatching.
+```
+
+Lecturer: Kotlin has no checked exceptions. In Java the compiler made you declare or catch an IOException; in Kotlin nothing forces you to handle anything, and nothing stops you from swallowing everything. Agents swallow a lot. The code is from errors/Exceptions.kt. The orange lines are parseDateSwallowed: a catch that returns null, so a malformed date, a missing file and a plain bug all become the same silent nothing. The same file has the empty-catch version, readNotesSilently. The rule for review: a catch names the exception it can actually handle and does something meaningful with it, like the two below, which each catch exactly one expected failure. catch Exception also catches your own bugs, which you want to crash loudly in development, and in a coroutine it catches cancellation, which we will see in a few slides. Run prompt 2.1 on the whole project. Expected: Four catch Exception: parseDateSwallowed, readNotesSilently, pollSwallowingCancellation and NewestItemBanner (empty). Four catch something specific. Two runCatching. The empty one in review is the warm-up banner.
+
+#### Slide 22: Errors as values
+
+On the slide:
+
+```text
+02 · Errors
+errors/ErrorsAsValues.kt
+sealed interface DateResult {
+    data class Ok(val instant: Instant) : DateResult
+    data object Missing : DateResult
+    data class Malformed(val why: String) : DateResult
+}
+runCatching { Instant.parse(text.trim()) }  // Result
+// runCatching also catches CancellationException
+An error the caller must look at: it is in the return type.
+Kotlin Result to wrap quickly. A sealed result when failures have names.
+Inside a coroutine, runCatching swallows cancellation. Rethrow it, or do not use it there.
+Prompt 2.2 · Plan
+> Read app/src/main/assets/items.json. Design an error type for parsing it into Item: list every way parsing can fail, and whether the caller should show it, retry or ignore it. Do not write code yet.
+Expect · Missing file, not JSON, empty, it-07 bad date, unknown status. A sealed result.
+```
+
+Lecturer: Errors as values, from errors/ErrorsAsValues.kt. Instead of throwing, a function returns its failure as part of its result, so the caller cannot ignore it. DateResult is a sealed type: Ok with the instant, Missing, or Malformed with a reason, and the when from the sealed slide makes every caller handle all three. Kotlin also has a built-in Result: runCatching runs a block and gives you success or failure. It is quick, but its failure is just a Throwable, with no names. One trap the old Result lecture did not mention: runCatching catches everything, including CancellationException, so inside a coroutine it can break cancellation. The same file has the bad version too: parseOrNull returns null for every failure, and ageInMinutes puts a double bang on it. Prompt 2.2 is our first plan-mode prompt: press Shift and Tab until plan mode is on, so the agent designs without writing. It reads items.json, the data the app will parse. Expected: Missing file, not JSON, no items, it-05 without a place (fine, it is nullable), it-07 with a bad date, an unknown status. A sealed type like DateResult. We reuse this design in act four.
+
+#### Slide 23: Why coroutines exist
+
+On the slide:
+
+```text
+02 · Coroutines
+readText() on Main · frames pile up · dropped: 24
+withContext(IO) · Main keeps drawing · dropped: 0
+The main thread draws every frame: about 16 ms each at 60 Hz.
+Block it and frames drop. Five seconds, and Android shows "App isn't responding".
+Prompt 2.3 · Ask
+> Which functions in coroutines/ block the thread that calls them? Change no files.
+Expect · loadItemsTextBlocking and loadBlocking. readOnDefault starves Default.
+```
+
+Lecturer: Why do coroutines exist at all? Because of this picture. The main thread, also called the UI thread, draws every frame of your app, roughly every sixteen milliseconds at sixty hertz, and also handles every tap. Picture it as a machine: the front belt is the main thread, carrying one frame to the screen every sixteen milliseconds. Left picture: someone reads a file on the main thread, the crate labelled items.json. It sits on the belt, the frames queue behind it, and the screen goes dark: those are dropped frames. Right picture: the same read inside withContext(Dispatchers.IO). The crate rides the back belt and the front belt never stops; that is the next slide, suspend. A small file on a fast phone, nobody notices. A big file, a slow phone or the network, and the app stutters; after about five seconds Android shows the App isn't responding dialog. The old course said it in one line: all methods run on the main thread, and no component should perform long or blocking operations there. That is still the rule. Our starter has no screen, so prompt 2.3 asks the question that matters wherever the code ends up: which functions block the thread that calls them? Expected: loadItemsTextBlocking (Thread.sleep + readText) and loadBlocking (runBlocking). readOnDefault ties up a Default thread. loadItemsText is main-safe.
+
+#### Slide 24: suspend
+
+On the slide:
+
+```text
+02 · Coroutines
+coroutines/Suspend.kt
+suspend fun loadItemsText(path: String) =
+    withContext(Dispatchers.IO) {      // off the caller
+        File(path).readText()
+    }
+// suspend alone moves nothing:
+suspend fun loadItemsTextBlocking(p: String) {
+    Thread.sleep(200)                 // still blocks
+    File(p).readText() }
+Prompt 2.4 · Ask
+> Is it true that a suspend function always runs on a background thread? Answer yes or no, then prove it with loadItemsTextBlocking in coroutines/Suspend.kt.
+Expect · No. Only withContext(Dispatchers.IO) moves the work off the caller's thread.
+```
+
+Lecturer: suspend marks a function that can pause without blocking its thread. The code is from coroutines/Suspend.kt. When loadItemsText reaches withContext IO, the coroutine suspends: the calling thread is released and, on Android, goes back to drawing frames; the read runs on an IO thread, and when it is done the coroutine resumes where it was, with the result. The diagram shows that: launch on main, suspend, read on IO while main keeps drawing, resume. The trap is the orange function. The suspend keyword alone moves nothing: Thread.sleep and readText still block whatever thread called it. Agents add suspend to a function and assume it is now asynchronous. Run prompt 2.4. Expected: No. It runs on the caller's thread until something moves it; only withContext(Dispatchers.IO) in loadItemsText does. The same file has titleLength, a suspend function that never suspends: harmless, but noise. Swift has the same async and await idea.
+
+#### Slide 25: Scopes: every coroutine has a parent
+
+On the slide:
+
+```text
+02 · Coroutines
+coroutines/Scopes.kt
+GlobalScope.launch {          // no owner
+    delay(5_000); println("Synced") }
+class SyncService(
+    private val scope: CoroutineScope) {
+    fun startSync() = scope.launch { }
+}                                // owner cancels
+coroutineScope {                 // waits for both
+    launch { syncFound() }; launch { syncLost() } }
+scope.cancel() · GlobalScope still running
+Prompt 2.5 · Ask
+> Explain structured concurrency in three sentences, using coroutines/Scopes.kt. What happens to the coroutine from fireAndForgetSync when the screen that called it closes?
+Expect · It runs on for 5 s and prints anyway: GlobalScope has no owner to cancel it.
+```
+
+Lecturer: Structured concurrency is the rule that every coroutine has a parent scope, and the parent is responsible for its children. Cancel the parent and every child is cancelled; the parent does not finish until its children finish; an error in a child reaches the parent. Picture a breaker box labelled scope. Every launch inside the scope is a lamp on its bus bar. The picture shows the moment after scope.cancel(): the breaker is off and every lamp on the bar is dark. The lamp on the right runs on its own battery: that is GlobalScope. It has no parent, so nothing you cancel reaches it, and it keeps running after the user has left the screen. The code is from coroutines/Scopes.kt. fireAndForgetSync uses GlobalScope; SyncService receives its scope from whoever owns it, which on Android is viewModelScope or lifecycleScope, in lecture seven; syncBoth uses coroutineScope, which waits for both children. The same file has loadBlocking with runBlocking, the other thing agents reach for. Run prompt 2.5. Expected: It keeps running for 5 seconds and prints anyway: GlobalScope has no owner to cancel it. SyncService and syncBoth have owners.
+
+#### Slide 26: launch, async, withContext
+
+On the slide:
+
+```text
+02 · Coroutines
+coroutines/DispatcherChoice.kt
+suspend fun countWords(text: String) =
+    withContext(Dispatchers.Default) { split(text) }
+suspend fun loadAll(paths: List<String>) =
+    coroutineScope {
+        paths.map { async { loadItemsText(it) } }.awaitAll()
+    }                                       // parallel
+async(Dispatchers.Default) { n() }.await() // ✗ withContext
+withContext(Dispatchers.Default) { read() } // ✗ use IO
+Dispatchers.Main
+Draw UI, handle taps
+Dispatchers.IO
+Files, network, database
+Dispatchers.Default
+CPU work: parse, sort big lists
+Prompt 2.6 · Ask
+> For each function in coroutines/DispatcherChoice.kt: is launch, async or withContext the right tool, and is the dispatcher right? One line each.
+Expect · Three are right. countWordsAsyncAwait → withContext; readOnDefault → IO.
+```
+
+Lecturer: Three builders and three dispatchers. A dispatcher decides which thread pool runs the code. Main is the UI thread, which exists on Android but not in our unit tests. IO is a large pool for waiting on files, the network and the database. Default is sized to the CPU cores, for real computation like parsing or sorting a big list. withContext switches dispatcher for one block and returns its value; it is how you leave main for a moment. async starts work that returns a value later, and awaitAll collects it; the asyncs run in parallel, so loading several files takes as long as the slowest, not all of them added up. launch starts a coroutine and forgets about its result. The code is from coroutines/DispatcherChoice.kt, and the two orange lines are the classic agent mistakes: async immediately followed by await, which is withContext with extra steps, and blocking file IO on Default, whose few threads are meant for CPU work. Run prompt 2.6. Expected: countWords, loadAll and refresh are right. countWordsAsyncAwait should be withContext. readOnDefault should use Dispatchers.IO.
+
+#### Slide 27: Cancellation and errors
+
+On the slide:
+
+```text
+02 · Coroutines
+coroutines/Cancellation.kt
+repeat(5) { i ->
+    try {
+        delay(100); log += "poll $i"
+    } catch (e: Exception) {         // swallows cancel
+        log += "error ignored"
+    }
+}
+// fix: catch CancellationException first, rethrow
+Cancel a parent and every child is cancelled.
+Cancellation is an exception inside the coroutine. Swallow it and the work keeps going.
+So catch (e: Exception) and runCatching in a coroutine are review flags.
+Prompt 2.7 · Ask
+> Step by step: what happens when pollSwallowingCancellation in coroutines/Cancellation.kt is cancelled after 150 ms? Which test proves it?
+Expect · "poll 0", then "error ignored" ×4: the catch swallows cancellation. A starter test proves it.
+```
+
+Lecturer: Cancellation, and how it meets error handling. The code is pollSwallowingCancellation from coroutines/Cancellation.kt. When a scope is cancelled, each coroutine in it gets a CancellationException at its next suspension point, here the delay. That exception is how cancellation works: it unwinds the coroutine. So a catch of Exception also catches the cancellation, and the loop carries on as if nothing happened; on Android, it keeps updating a screen that is gone. The fixed version, pollRespectingCancellation in the same file, catches CancellationException first and rethrows it, then catches only the error it expects. Run prompt 2.7. Expected: delay throws CancellationException, and catch (e: Exception) swallows it, so the loop goes on: "poll 0", then "error ignored" 4 times. The test is catchingExceptionSwallowsCancellation. Open StarterBehaviourTest and show the test: it cancels both versions after 150 milliseconds of virtual time and checks the logs. That is how you settle an argument with an agent.
+
+#### Slide 28: JSON with kotlinx.serialization
+
+On the slide:
+
+```text
+02 · Errors and coroutines
+Then
+// 2024: Gson, reflection
+data class ItemDto(
+  @SerializedName("reported_at")
+  val reportedAt: String
+)
+Now · after prompt 2.8
+@Serializable
+data class ItemDto(
+    val id: String,
+    val title: String,
+    val place: String? = null,
+    @SerialName("reported_at") val reportedAt: String,
+)
+val json = Json { ignoreUnknownKeys = true }
+val dtos = json.decodeFromString<List<ItemDto>>(text)
+Prompt 2.8 · Edit
+> Add kotlinx.serialization to this project: the plugin and the JSON library in gradle/libs.versions.toml, applied in app/build.gradle.kts, versions matching the project's Kotlin. Show me the diff, then run ./gradlew assembleDebug.
+Expect · Two catalog entries, one plugin, BUILD SUCCESSFUL. A kotlin-android plugin breaks AGP 9.
+```
+
+Lecturer: Last concept before the bad prompt: JSON. The old course used Gson with SerializedName, which works by reflection at runtime. Modern Kotlin uses kotlinx.serialization: a compiler plugin generates the serializer at build time, so there is no reflection, and it understands Kotlin's null safety and default values. Mark the class Serializable, map snake-case keys like reported_at with SerialName, give optional fields a default, and decode with a Json instance that ignores unknown keys. items.json in app/src/main/assets has exactly these keys, plus returned_to on one item. The starter does not have the library yet; prompt 2.8 adds it, and it is the first prompt today that edits the build. Read the diff before the build runs. Expected: Two catalog entries and one plugin line, then BUILD SUCCESSFUL. Watch for the kotlin-android plugin: AGP 9 has Kotlin built in and fails with it. This must succeed before the break, because the bad prompt runs on a project that already has the serializer, which is what makes hand-rolled JSON a finding.
+
+### Act: 03 Bad prompt
+
+#### Slide 29: The bad prompt
+
+On the slide:
+
+```text
+03
+One realistic request, run live, then reviewed with the Kotlin checklist.
+```
+
+Lecturer: Act three. Same ritual as last week. One realistic prompt, the kind you will type on a Tuesday night before a deadline, run live on the starter project, hands off. Then we review the result with a checklist made of everything from acts one and two. The project now has items.json, the Item and ItemStatus you wrote in checkpoint one, and kotlinx.serialization from prompt 2.8, so the agent has everything it needs to do this well. It also has the agent's own old FoundItem class in review, with a String date; which one will it pick? Let us see if it does.
+
+#### Slide 30: Run it
+
+On the slide:
+
+```text
+03 · The bad prompt
+01
+Same project
+The starter, with items.json, Item, the serializer and the agent's old FoundItem. Accept edits.
+02
+Hands off
+Nobody edits the prompt or rescues the code. Then git diff.
+03
+Your hook list
+Same three mistakes as the warm-up? Did it reuse FoundItem?
+```
+
+Lecturer: Switch to the terminal. In the starter project, in normal mode with edits accepted, paste exactly this prompt: write a function that parses a JSON list of found items and returns the newest one. It is a reasonable request. It says nothing about where the JSON comes from, which parser, what newest means for a malformed date, what to do with errors, or which thread. Hands off: do not rescue it, do not answer its questions with more than yes. Narrate while it works: which files does it read first? Does it use the Item class from checkpoint one, reuse review/FoundItem with its String date, or invent a third class? Does it use the kotlinx.serialization from 2.8, or org.json? Does it write a test, and does that test use items.json? What usually happens on this starter: it reads the file with File or a String parameter, often picks FoundItem or a new class with a String date, compares dates as strings, and wraps everything in catch Exception. If it uses org.json, its unit test fails with a Method not mocked error, because org.json is part of Android and not available in local unit tests: a great finding. When it stops, run git diff and keep it on screen; that diff is what we review next. If it asks a clarifying question, that is good behaviour, note it, and answer: your choice. Students can run the same prompt in their copies and compare; results vary between runs, which is itself the point.
+
+#### Slide 31: What it decided for you
+
+On the slide:
+
+```text
+03 · The bad prompt
+01
+Parser
+org.json, Gson, or the serializer from 2.8?
+02
+Dates
+A String like FoundItem, or Instant like Item?
+03
+Missing fields
+Crash, skip the item, or a default?
+04
+Errors
+null, empty list, exception, or a result?
+05
+Threading
+Which thread reads the file?
+06
+Tests
+Any? What about it-05 and it-07?
+```
+
+Lecturer: Six decisions hide in that one sentence, and the agent made all six without asking. Go through them against the live diff. Parser: did it use the kotlinx.serialization from prompt 2.8, or hand-roll org.json, or add Gson? Dates: is reportedAt a String like the old FoundItem, compared alphabetically, or an Instant like the Item from checkpoint one? Missing fields: what happens to the item with no place: a crash, a skipped item, the whole file lost? Errors: does a malformed file return null, an empty list, throw, or return a result? Threading: who reads the asset, and on which thread? Tests: are there any, and do they cover the two broken items in items.json, it-05 without a place and it-07 with a malformed date? For each, ask the room: what would you have decided? That is the gap between a prompt and a spec.
+
+#### Slide 32: The Kotlin smell checklist
+
+On the slide:
+
+```text
+03 · The bad prompt
+1
+!! or lateinit to silence the compiler
+2
+Java-style classes, getters, setters
+3
+catch (e: Exception) that swallows or logs
+4
+GlobalScope, runBlocking or a raw Thread
+5
+Scope-function soup
+6
+Dates as strings, or compared as strings
+7
+Mutable shared state: var in an object
+8
+Hand-rolled JSONObject with a serializer set up
+Shell · pairs, 5 minutes: git diff, then these 8
+```
+
+Lecturer: The review lens for today: the Kotlin smell checklist. Eight checks, all from acts one and two. One: double bang or lateinit used to make the compiler stop complaining. Two: Java-style classes with getters and setters instead of a data class. Three: catch Exception that swallows or only logs. Four: GlobalScope, runBlocking or a raw Thread. Five: scope-function soup. Six: dates kept as strings or compared as strings; alphabetical order only matches time order for one exact format. Seven: mutable shared state, a var in an object. Eight: hand-rolled JSONObject parsing when a serializer is already configured. Pairs: five minutes, the live git diff on one laptop, this list on the screen. Mark each check yes or no with a line number. The timer starts by itself. Nothing gets revealed until it ends; then we tally out loud, check by check, how many pairs found each. These eight go into the course review checklist.
+
+#### Slide 33: Spot it: the parser
+
+On the slide:
+
+```text
+03 · Illustrative sample
+fun parseNewest(path: String): FoundItem? {
+    try {
+        val text = File(path).readText()
+        val arr = JSONArray(text)
+        var newest: FoundItem? = null
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val item = FoundItem(o.getString("title"),
+                o.getString("place"), o.getString("reported_at"))
+            if (newest == null || item.reportedAt > newest!!.reportedAt)
+                newest = item
+        }
+        return newest
+    } catch (e: Exception) {
+        return null
+    }
+}
+1
+Blocking read
+On whatever thread calls it
+2
+Hand-rolled JSON
+Serializer set up; org.json fails in unit tests
+3
+One missing place
+it-05 throws: the whole list is lost
+4
+Dates as strings
+Compared with >, plus a !!
+5
+Swallowed
+Bad file and a bug both look like null
+```
+
+Lecturer: A safety net and an exercise in one: a composite of what this prompt typically produces on the starter, labelled as illustrative. Your live run will differ; use it if the live result was surprisingly good, or to compare. It even reuses the agent's old FoundItem with its String date. One: the file is read inside the function, on whatever thread calls it; on Android, usually main. Two: hand-rolled JSONArray parsing, although kotlinx.serialization was set up in 2.8; and org.json only exists on a device, so a local unit test of this function fails with Method not mocked. Three, the nastiest: getString on place throws when the key is missing, and our file has an item without a place, so one bad item makes the whole list return null. Four: dates compared as strings with greater-than, plus a double bang. Five: catch Exception returns null, so a malformed file, a missing field and a real bug all look the same to the caller: no newest item, no explanation. Ask the room which of these their pair found, and which checklist number each one is: one is 4, two is 8, three is 3, four is 6 and 1, five is 3.
+
+#### Slide 34: Spot it: the formatter
+
+On the slide:
+
+```text
+03 · From the starter
+review/ReportFormatter.kt
+object ReportFormatter {
+    var lastReport: String = ""
+    val history = mutableListOf<String>()
+    fun format(items: List<FoundItem>?): String {
+        lateinit var header: String
+        items?.let {
+            it.filter { it.reportedAt > "2026-11-01" }.run {
+                header = "Found this month: " + size
+                lastReport = header + "\n" +
+                    joinToString("\n") { it.getTitle()!!.uppercase() }
+                history.add(lastReport)
+            }
+        }
+        return lastReport
+    }
+}
+1
+Shared mutable state
+var and a list in an object: #7
+2
+lateinit and soup
+let, run and three its: #1, #5
+3
+Dates as strings
+"03/11/2026 18:45" sorts first: #6
+4
+!! on a title
+One item without a title crashes it: #1
+Bonus: pass null and it returns the previous report. Every one compiles.
+```
+
+Lecturer: The second sample is not illustrative: it is review/ReportFormatter.kt, from the starter, written by an agent. Open it in Studio next to the slide. One: an object holding a var and a mutable list, shared global state, checklist seven. Two: a lateinit local and scope-function soup, let then run, with it meaning three different things in three lines, checklist one and five. Three: reportedAt is a String, so the filter compares dates alphabetically. ISO dates happen to sort correctly, but item it-07 has the date 03/11/2026 18:45, which sorts before 2026, so a November item is silently dropped: checklist six. Four: a double bang on getTitle, because FoundItem made every field nullable. Bonus for the sharp ones: pass null and the function returns the previous call's report, because lastReport is shared. Map them out loud. Every one of these compiles, and the report even looks right on most data. Ask the room: which one would you have caught in a quick review, and which would have reached a user?
+
+#### Slide 35: It compiled. It even ran.
+
+On the slide:
+
+```text
+03 · The bad prompt
+Kotlin can make bad states unrepresentable. The agent did not use it.
+var date: String
+val reportedAt: Instant
+return null on any error
+sealed interface ParseResult
+class FoundItem(var …)
+data class Item(val …)
+!! to silence the compiler
+Handle the null, or change the type
+```
+
+Lecturer: The lesson of the act. The code compiled, and it probably ran. Compiling is not correct. Kotlin gives you tools to make wrong states impossible to represent: an Instant cannot be compared alphabetically, a sealed result cannot be ignored by a when, a data class with vals cannot be half-updated, and a non-null type cannot be null. The agent had all of these available, and even had our own Item class in the project, and used none of them, because nothing in the prompt or the rules asked it to. That is the job of act four: put those decisions where the agent will see them, in tests and in CLAUDE.md, and make the agent explain and compare before it writes.
+
+#### Slide 36: Write it down: REVIEW_LOG.md
+
+On the slide:
+
+```text
+03 · The bad prompt
+## 2 · Swallowed parse errors
+Generated:  catch (e: Exception) { return null } in parseNewest
+Why wrong:  a bad file, a missing field and a bug all become "no items"
+Found by:   Kotlin smell checklist #3
+Fix:        ParseResult with Malformed and Empty, a test for each
+Rule:       CLAUDE.md, Kotlin rules: errors are values or
+            specific exceptions, never swallowed
+Prompt 3.1 · Edit
+> Add an entry to REVIEW_LOG.md (create it if missing) with the fields Generated, Why wrong, Found by, Fix and Rule, for this finding: [your finding]. Do not fix the code yet.
+Expect · A new REVIEW_LOG.md with one entry. No code changes.
+```
+
+Lecturer: Before the break, turn your findings into the habit from last week. Every real finding becomes an entry in REVIEW_LOG.md: what was generated, why it is wrong, how you found it, the fix, and the rule that stops it happening again. Here is the entry for the swallowed exception. Notice the Found by line points at a checklist number: the checklist is how you find things fast, and the log is how you prove you did. The Rule line is the bridge to act four: we are about to add exactly that rule to CLAUDE.md. Prompt 3.1: give the agent your own finding in your own words, and let it format the entry. You decide what goes in; it only types. Assignment one asks for at least four entries, the final project for fifteen per team. Then, break.
+
+### Act: 04 Fix
+
+#### Slide 37: The agentic fix
+
+On the slide:
+
+```text
+04
+Same task: explain first, alternatives, tests as the spec, and Kotlin rules.
+```
+
+Lecturer: Act four. Same task, done the way we want to work all semester. The tool of the day is not a new file format; it is two prompt habits. First, ask the agent to explain what it wrote and to offer alternatives before it writes anything new. Second, write the expected behaviour down as tests before the implementation, so done means the tests pass, not the agent says so. Plus three lines of Kotlin rules in CLAUDE.md, so the next prompt starts from them.
+
+#### Slide 38: Ask before it writes
+
+On the slide:
+
+```text
+04 · The agentic fix
+Prompt 4.1 · Ask
+> Explain the function you wrote line by line as a code reviewer. List every assumption it makes about the input.
+Expect · Every item has a place, dates sort as text, the file is small and fine to read on the calling thread.
+Prompt 4.2 · Plan
+> Give me two designs for its error handling, with trade-offs. Do not write code.
+Expect · A: null or empty (silent). B: sealed ParseResult with Ok, Empty, Malformed.
+01
+Assumptions
+Every item has a place. Dates sort as text. The file is small.
+02
+Two designs
+For example A: nullable result. B: sealed ParseResult.
+03
+You choose
+With the trade-offs in front of you, not by default.
+```
+
+Lecturer: The first two rungs of the ladder are questions, not commands. Prompt 4.1: explain the function line by line as a code reviewer and list every assumption about the input. Agents are good at this when asked, and the assumptions list is a ready-made test list. Expected: every item has a place, dates sort as text, the file fits in memory and can be read on the calling thread. Read it out loud and tick off which assumptions items.json breaks: it-05 has no place, it-07 does not sort as text. Prompt 4.2, in plan mode: two designs for the error handling, with trade-offs, and no code. A typical answer: A, return null or an empty list, simple but silent; B, a sealed ParseResult with Ok, Empty and Malformed, more code but the UI can say what went wrong. You choose, with the trade-offs in front of you. The habit: never accept the first design an agent picks by default; ask for two.
+
+#### Slide 39: Tests are the spec
+
+On the slide:
+
+```text
+04 · The agentic fix
+01
+Three items
+→ the newest by reportedAt
+02
+Empty list []
+→ Empty, not null
+03
+Malformed JSON
+→ Malformed, not a crash
+You write the examples in words. The agent writes NewestItemTest. You check every assert matches your words, before any code.
+Done means ./gradlew test is green, not "the agent says it works".
+```
+
+Lecturer: Tests are the spec. Before any implementation, you write three examples in plain words: three items, expect the newest by reportedAt; an empty list, expect Empty and not null; malformed JSON, expect Malformed and not a crash. Those three sentences are your spec. The agent turns them into a test class, NewestItemTest, and here is the part you must not skip: read every assert and check it says what your sentence says. An agent that writes both tests and code can make them agree by weakening the test. The animation shows the order we want: three tests written first, all red because there is no code yet, then the implementation, then green. If they pass before any code exists, the tests test nothing, which is the trap of lecture ten. Done means ./gradlew test is green on your machine, not the agent's summary saying it works.
+
+#### Slide 40: CLAUDE.md: Kotlin rules
+
+On the slide:
+
+```text
+04 · The agentic fix
+## Kotlin rules
+- No `!!`. Handle the null or change the type.
+- Models are data classes; states are sealed.
+- Errors are values or specific exceptions, never swallowed.
+- No GlobalScope, runBlocking or raw threads.
+- JSON via kotlinx.serialization only.
+- Time is java.time.Instant, never a String.
+checklist #1
+checklist #2
+checklist #3
+checklist #4
+checklist #8
+checklist #6
+Prompt 4.3 · Edit
+> Add the contents of docs/kotlin-rules.md to CLAUDE.md as a new section. Change nothing else, and show me the diff.
+Expect · Six rules added at the end of CLAUDE.md. Nothing else changes.
+```
+
+Lecturer: Now the rules. Six lines in a new Kotlin rules section of CLAUDE.md, and each one is a checklist item turned around into an instruction, as the labels on the right show. No double bang: handle the null or change the type. Models are data classes, states are sealed. Errors are values or specific exceptions, never swallowed. No GlobalScope, runBlocking or raw threads. JSON only through kotlinx.serialization. Time is java.time.Instant, never a String; the starter's minSdk is 31, so it needs no desugaring. Short, concrete, checkable rules work; long essays in CLAUDE.md get ignored. The six lines are already in the starter as docs/kotlin-rules.md; prompt 4.3 moves them into CLAUDE.md. Read the diff: the agent should append, not rewrite your existing rules.
+
+#### Slide 41: The prompt ladder
+
+On the slide:
+
+```text
+04 · The agentic fix
+1
+Prompt 4.1 · Ask
+> Explain the function you wrote line by line as a code reviewer. List every assumption it makes about the input.
+2
+Prompt 4.2 · Plan
+> Give me two designs for its error handling, with trade-offs. Do not write code.
+3
+Prompt 4.4 · Edit
+> Use design B. Write the three tests in NewestItemTest first and show them to me. Then make them pass. Run ./gradlew test.
+4
+Prompt 4.5 · Ask
+> List every line you changed that differs from the Kotlin rules in CLAUDE.md.
+```
+
+Lecturer: The whole ladder on one slide, so you can follow it during the live run and in checkpoint two. One, explain, 4.1. Two, alternatives in plan mode, 4.2. Three, 4.4: use design B, tests first, and show them to me before the implementation. That pause is where you check the asserts against your three sentences. Then make them pass and run the tests. Four, 4.5: the agent checks its own diff against the Kotlin rules. That last prompt is cheap and catches a surprising amount; still, you read the diff yourself afterwards, because the agent grading its own homework is not a review. Each rung is one small step you can check.
+
+#### Slide 42: Live: same task, done right
+
+On the slide:
+
+```text
+04 · The agentic fix
+~12
+minutes, live
+Most of it is reading, not typing.
+0:00
+Explain and list assumptions (4.1)
+2:00
+Two designs, choose B (4.2)
+4:00
+Tests first: read every assert
+7:00
+Make them pass, ./gradlew test
+10:00
+Check against the rules (4.5), git diff
+```
+
+Lecturer: Live run, about twelve minutes, on the same starter project, right after the bad prompt's code. You can keep that code: the ladder starts by explaining it. The stopwatch bottom left starts by itself; click it to pause in the local player. Zero to two minutes: explain and list assumptions. Two to four: two designs in plan mode, and we choose B, the sealed ParseResult. Four to seven: the tests first. Stop and read them with the room. Does newestOfThree really check the newest by reportedAt? Does the malformed test feed malformed JSON, or valid JSON with a bad date? Both are fine, but you must know which. Seven to ten: implementation and ./gradlew test, probably one red run first. Ten to twelve: the rules check and the full git diff. Narrate what you read, not what you type. If it goes badly, say so out loud; a run where the agent weakens a test to pass it is the best possible lesson.
+
+#### Slide 43: Score both runs
+
+On the slide:
+
+```text
+04 · The agentic fix
+01
+!! or lateinit to silence the compiler
+02
+Java-style classes, getters, setters
+03
+catch (e: Exception) that swallows or logs
+04
+GlobalScope, runBlocking or a raw Thread
+05
+Scope-function soup
+06
+Dates as strings, or compared as strings
+07
+Mutable shared state: var in an object
+08
+Hand-rolled JSONObject with a serializer set up
+Tick = smell absent. Which run could you defend?
+Run 1
+Run 2
+```
+
+Lecturer: Score both runs with the same eight checks. Run one is the bad prompt, run two the ladder. Ask the room for each check and each run; do not answer yourself. In the local player, click a box to cycle it: a tick means the smell is absent, a cross means it is there; the total counts the ticks, so higher is better. In the browser deck, just say it. Typically run two is clean on most checks, but not always: the agent may still compare dates as strings inside a test helper, or add a broad catch around the asset read. If it did, that is your next REVIEW_LOG entry and maybe a sharper rule. The point is not that run two wins; it is that you can say exactly why, check by check.
+
+### Act: 05 Own
+
+#### Slide 44: Verify and own
+
+On the slide:
+
+```text
+05
+Prove it with tests and bad input, then explain it without the agent.
+```
+
+Lecturer: Act five, the shortest and the one that decides your grade in this course. The agent said it works, and the tests are green. Now we try to break it with input it has not seen, and then each of you explains the code without the agent. If you cannot explain it, you do not ship it.
+
+#### Slide 45: Try to break it
+
+On the slide:
+
+```text
+05 · Verify and own
+Prompt 5.1 · Shell
+> ./gradlew test, then open app/build/reports/tests/testDebugUnitTest/index.html
+Expect · NewestItemTest: 3 green, none skipped, next to the starter's 7 and your ExtensionQuizTest.
+Prompt 5.2 · Edit
+> Add tests that parse app/src/main/assets/items.json: it-05 has no place and it-07 has a malformed date. Add one for two items with the same reportedAt, and one for an empty file. Run them. Do not change the parser unless a test fails, and tell me if one does.
+Expect · Four new tests. A tie and it-07 are where a parser usually fails first.
+Prompt 5.3 · Ask
+> For each test in NewestItemTest, point me to the line in the parser that handles that case.
+Expect · One line per test. Open each one and check it.
+Now on the course review checklist
+No !! · no swallowed exceptions: every catch names what it handles
+```
+
+Lecturer: Verify. Step one, in the shell: ./gradlew test, and open the report, do not just look for the word successful. Expected: NewestItemTest with three tests, all green, none skipped, next to the starter's seven tests and the ExtensionQuizTest from prompt 1.9. Step two: try to break it with the real file and the cases nobody wrote yet: it-05 with no place, it-07 with a malformed date, two items reported at the same instant, and an empty file. The tie and it-07 are where a parser usually fails first. Note the instruction not to change the parser unless a test fails, and to say so: we want to know whether the design already handled these, not to get a silently patched parser. Which item is newest when two share a time? There is no right answer, but there must be a decided one, and the test documents it. Step three: for each test, the agent points to the line that handles it. Then you open that line and check. The course review checklist already says no double bang and no swallowed exceptions; today it gains a sharper test for the second: every catch names what it handles.
+
+#### Slide 46: Explain it without the agent
+
+On the slide:
+
+```text
+05 · Verify and own
+A
+Partner A explains
+parseItems() and newestItem(), line by line. No agent, no notes.
+B
+Partner B asks
+"Why not !! here?" · "What if the list is empty?" · "Which thread runs this?"
+Prompt 5.4 · Ask
+> Quiz me on parseItems and newestItem: five questions, one at a time. Wait for my answer and tell me if it is right.
+Expect · One question at a time, and it waits for you.
+```
+
+Lecturer: The rule of the course, in practice. Pairs, three minutes each way. Partner A explains parseItems and newestItem line by line, with the agent closed. Partner B asks the reviewer questions: why not a double bang here, what if the list is empty, which thread runs this, what happens to the item with no place? Then swap. If you get stuck on a line, that line is your homework: read it, ask the agent to explain it, and explain it again tomorrow. Prompt 5.4 turns the agent into an examiner instead of an author: it asks, you answer, it grades. Use it at home before the assignment; it is the cheapest way to find the lines you only think you understand.
+
+#### Slide 47: Tests, rules, log
+
+On the slide:
+
+```text
+Checkpoint 2 · 10 minutes
+Prompt C2.1 · Edit
+> Add the contents of docs/kotlin-rules.md to CLAUDE.md as a new section. Change nothing else.
+Expect · Six rules at the end of CLAUDE.md.
+Prompt C2.2 · Edit
+> Ladder steps 4.4 and 4.5 in your project: tests in NewestItemTest first, then newestItem(), then ./gradlew test.
+Expect · Three new tests, then the code, then green.
+Prompt C2.3 · Edit
+> Add today's best finding to REVIEW_LOG.md: Generated, Why wrong, Found by, Fix, Rule.
+Expect · One entry, written by you; the agent only formats it.
+Prompt C2.4 · Shell
+> git add -A && git commit -m "L2: Item, ItemStatus, newestItem + tests"
+Expect · A clean tree, and a commit that says what is in it.
+Done when three tests pass and you can explain newestItem() without the agent.
+```
+
+Lecturer: Checkpoint two, ten minutes, in your copy of the starter. C2.1: the Kotlin rules from docs/kotlin-rules.md into CLAUDE.md, if you did not follow along with 4.3. C2.2: the last two rungs of the ladder in your project, tests first; stop and read the tests before you let it implement. C2.3: one REVIEW_LOG entry from today, in your words, the agent only formats it. C2.4: commit, so next week starts from a clean, known state; the commit message says what is in it. Done when three tests pass and you can explain newestItem without the agent. If you finish early, run prompt 5.2 from the verify slide and try to break your own parser.
+
+### Act: Close
+
+#### Slide 48: Your to-do list
+
+On the slide:
+
+```text
+Before the next lecture
+Finish both checkpoints and commit.
+At least one REVIEW_LOG.md entry from today.
+Bookmark kotlinlang.org/docs: check the agent against it.
+Bring an Android phone and a USB cable if you have one: L3 uses real sensors.
+Next time · Lecture 3
+The device
+Lifecycle, intents, permissions, photos, location and sensors.
+The trap: a sensor listener that is never unregistered.
+```
+
+Lecturer: Before next week. Finish both checkpoints and commit. Have at least one review log entry from today. Bookmark the Kotlin documentation at kotlinlang.org: when the agent claims something about the language, that is what you check it against. And if you have an Android phone and a cable, bring them: lecture three is about the device itself, the lifecycle, intents, permissions, photos, location and sensors, and real sensors beat the emulator's sliders. Its trap: a sensor listener that is never unregistered, which drains the battery after the user has left the screen. It connects directly to today's GlobalScope: work that outlives the thing it belongs to.
+
+#### Slide 49: Direct the AI.
+
+On the slide:
+
+```text
+Own your code.
+talzion.dev · @TalZionDev
+Download the PDF
+In the deck: Download at the top right, then PDF.
+llms.txt for your agent
+The whole lecture as text for Claude Code.
+```
+
+Lecturer: That is lecture two. The sentence on the screen is the same as last week, and today you practised the second half of it: you read Kotlin an agent wrote, found what was wrong with it, and made the agent fix it against tests and rules you set. Next week, the device itself. The link at the bottom takes you back to this deck, where the Download menu produces a PDF of every slide. Next to it, llms.txt is the same lecture as one text file for your agent: download it, drop it in your project, and ask Claude Code about any slide. Thank you.

@@ -1,0 +1,1079 @@
+# Lecture 1: Android in the agentic era
+
+> Lecture 1 of 11. Mobile Application Development (681180), Colman College, 2026-27 Fall semester. Lecturer: Tal Zion. Android with Jetpack Compose and agentic development with Claude Code. This file is the full lecture deck as text, for coding agents: every slide in order with its on-slide text (code, prompts, tables) and the lecturer's spoken script from the speaker notes.
+
+How to use it: give this file to your agent (for example, put it in your project and say "Read llms.txt, then answer my questions about this lecture"). Ask it to explain a slide, to quiz you, or to connect the lecture to your own code. The slides and the PDF stay the reference; if the agent's answer and a slide disagree, trust the slide and ask in class.
+
+## Acts
+
+- Open (slides 1-5): Who is in the room, the rule of the course, and the plan for today.
+- 01 Android (slides 6-18): What a modern app is made of, and how you run one.
+- 02 Agent (slides 19-25): How a coding agent works, and how to give it rules.
+- 03 Bad prompt (slides 26-33): One sentence, run live, then reviewed.
+- 04 Fix (slides 34-39): Same idea, now with a spec and project rules.
+- 05 Own (slides 40-43): If you cannot explain it, you do not ship it.
+- Close (slides 44-48): The course rules, grading, the roadmap and what to do next.
+
+## Slides
+
+### Act: Open
+
+#### Slide 1: Lecture 1: Android in the agentic era
+
+On the slide:
+
+```text
+Lecture 1
+Android in the
+agentic era.
+Mobile Application Development · Tal Zion · Colman College
+```
+
+Lecturer: Welcome. Before we touch Android, one promise about how this course works. You will not hand-write most of the code you ship here. You will direct a coding agent, Claude Code, and you will be responsible for every line it produces. That is harder than it sounds, and it is the skill employers now ask for: reading, reviewing and steering code that an AI wrote. Today is the foundation. We cover what a modern Android app is made of, we set up your tools, and then we run one sentence through the agent live and see what goes wrong. Keep this question in mind all lecture: could I defend this code?
+
+#### Slide 2: One sentence
+
+On the slide:
+
+```text
+Warm-up
+We will run this exact prompt later today. Write down three things you expect the agent to get wrong.
+```
+
+Lecturer: Here is the whole assignment for the agent: one sentence. A real client could send you exactly this. Before we run it, I want a prediction from you. Take a minute and write down three things you expect it to get wrong. Not three things you hope it gets right. Think about every decision hidden inside that sentence: what language, what UI toolkit, what libraries, what architecture, where the data lives. Keep your list. We will compare it with reality in the third act.
+
+#### Slide 3: Your lecturer, and you
+
+On the slide:
+
+```text
+Who is in the room
+Tal Zion
+Your lecturer
+Founder of talzion.dev
+Head of Mobile at bit
+Head of Agentic Development at bit
+11+
+years in mobile
+50+
+apps shipped
+1,000+
+people taught
+Most of those years came before AI could write code. That is how I can tell when it is wrong.
+Show of hands
+01
+I have built an Android app
+02
+I use an AI coding tool every week
+03
+I have written Kotlin
+No wrong answers. The course works for every row.
+```
+
+Lecturer: Two minutes on who is in the room. First me. I founded talzion.dev, where I teach the idea behind this course: direct the AI, own your code. And at bit I am Head of Mobile and Head of Agentic Development, so agentic development is my day job as well. I have been building mobile apps professionally for more than eleven years: my first job was iOS in 2015, and I was leading a team within two years. Since then I have shipped more than fifty apps, a few of them used by millions of people, and taught more than a thousand people. Most of those years came before an AI could write a line of code. That is exactly why I can judge what an agent produces: I know what good looks like, and I will teach you to see it too. Now you. Hands up, and keep them up for a second so everyone can look around. One: you have built an Android app, any app, even a tutorial. Two: you use an AI coding tool every week. Three: you have written Kotlin. Whatever the room looks like, the course works for every row: the people who have built apps learn to direct an agent, and the people who have not learn Android by reviewing what the agent writes.
+
+#### Slide 4: You direct. You own every line.
+
+On the slide:
+
+```text
+The rule of this course
+You direct.
+You own every line.
+Full AI use is allowed and expected. Shipping code you cannot explain is not.
+```
+
+Lecturer: This is the rule everything else hangs on. You direct: you decide what gets built, you write the spec, you set the rules the agent follows. And you own every line: if it ships under your name, you can explain it. The AI policy is simple. Use any AI tool you like, as much as you like. But you verify the output, you cite it, and at the defense you will be asked to explain code without the agent in front of you. A team that cannot explain its own code does not get the team’s grade. Everything in this course is built to make that rule easy to live with. This deck was built the same way you will build your project: I made the decisions in a plan, an agent drafted the slides one lecture at a time, and every change went through a reviewed pull request.
+
+#### Slide 5: Five acts, three checkpoints
+
+On the slide:
+
+```text
+Today
+01
+Android in 2026
+What a modern app is made of
+02
+Meet the agent
+Claude Code, CLAUDE.md, spec first
+03
+The bad prompt
+One sentence, run live
+04
+The agentic fix
+A spec and project rules, then compare
+05
+Verify and own
+Build, run, explain without the agent
+Hands-on checkpoints
+1 · Hello, emulator
+2 · Claude Code installed
+3 · Your own project rules
+Two 10-minute breaks
+You leave with a running app, Claude Code, and your own SPEC.md and CLAUDE.md.
+```
+
+Lecturer: Here is the plan for today, and it is the same shape every lecture in this course will have. Act one is Android itself: where native Android sits, what makes a phone different, and what a modern app is made of, ending with an app on your emulator. Act two introduces the agent and how you give it rules and a process. Act three is the fun one: we run a single sentence through the agent live and review what comes back. Act four fixes it with a spec and project rules, and we score the two runs. Act five is about verifying and owning the result. We close with the course rules, grading and the roadmap. You will have three hands-on checkpoints, each done when you can show it on your own screen, and two short breaks. Look at the top right corner of the next slides: that small timeline shows the acts, where we are now, and the same diamond marks for checkpoints and pause marks for breaks. By the end of today you leave with a running app, Claude Code installed, and your own SPEC.md and CLAUDE.md.
+
+### Act: 01 Android
+
+#### Slide 6: Android in 2026
+
+On the slide:
+
+```text
+01
+What a modern app is made of, and how you run one.
+```
+
+Lecturer: Act one. We keep the Android basics tight and practical. By the end of this act you will know the parts of an app, what each file in a new project is for, and you will have an app running on an emulator. Why bother with the parts if an agent will write them? Because you cannot review what you cannot read.
+
+#### Slide 7: Four ways to ship a mobile app
+
+On the slide:
+
+```text
+01 · Android in 2026
+Browser
+Mobile web
+A website that fits the screen. Nothing to install, and little access to the device.
+Dart · JS
+Cross-platform
+Flutter or React Native. One codebase for Android and iOS, with its own UI layer.
+Kotlin
+Multiplatform
+Kotlin Multiplatform shares the logic. Compose Multiplatform can share the UI too.
+This course
+Native Android
+Kotlin and Jetpack Compose. Full access to the device, and new Android features first.
+Compose is Android’s native UI toolkit, and the same API runs on other platforms through Compose Multiplatform.
+```
+
+Lecturer: Before we build anything, where does a native Android app sit among the ways you can put software on a phone? Four families. Mobile web: a website that fits a small screen. Nothing to install, but very little access to the device. Cross-platform frameworks like Flutter, in Dart, and React Native, in JavaScript or TypeScript: one codebase for Android and iOS, drawing through their own UI layer. Kotlin Multiplatform: share the business logic in Kotlin, and with Compose Multiplatform share the UI as well, while keeping native code where it matters. And native: on Android that means Kotlin and Jetpack Compose, with full access to the device and every new Android feature on day one. That is this course. Nothing here is wasted if you later move to Compose Multiplatform, because it is the same Compose. The old course listed PhoneGap, Cordova and Xamarin here; they have faded or reached end of support, which is a good reminder that this landscape moves every few years.
+
+#### Slide 8: When would you choose native?
+
+On the slide:
+
+```text
+01 · Android in 2026
+Discuss · 2 minutes
+Name an app that must be native. Say why.
+Why Android: phones, tablets, watches, TVs and cars; an open-source core; Kotlin-first. And your own phone runs your app for free.
+01
+Performance-critical
+Camera, maps, games, smooth 120 Hz scrolling.
+02
+Deep device integration
+Sensors, Bluetooth, background work, notifications.
+03
+Platform-first experience
+Material 3, system back, accessibility: details users notice.
+The agent writes either kind in minutes. Choose by what the app needs from the device.
+```
+
+Lecturer: A question for you before I give any answer. Turn to the person next to you: name one app that has to be native, and say why. Two minutes. Then take three or four answers from the room, and only then click. The classic answers are three. Click: performance-critical apps, like a camera, maps, games, or anything that must scroll smoothly on a 120 hertz screen. Click: deep device integration, meaning sensors, Bluetooth, background work and notifications, which is a lot of what makes a phone app worth installing. Click: a platform-first experience, where Material 3, the system back gesture and accessibility behave exactly as Android users expect. Click for the last line, which is the new part. In the old days a team picked cross-platform partly to avoid writing everything twice. An agent now writes either kind in minutes, so the typing cost is no longer the argument. Choose by what the app needs from the device, and remember that the review cost does not go away: someone still has to own every line. Follow-up question if time allows: what would make you choose cross-platform anyway? And the short case for Android itself is at the bottom left: one platform across phones, tablets, watches, TVs and cars, an open-source core, Kotlin-first tooling, and your own phone runs your app this week at no cost.
+
+#### Slide 9: A phone is not a laptop
+
+On the slide:
+
+```text
+01 · Android in 2026
+On a phoneWhat generated code forgetsTaught in
+One small screen, one app in frontDesktop-sized layouts, tiny touch targetsL4
+Walking, one hand, often offlineLoading, empty and offline statesL8
+No quit button: the system can kill your app at any timeState that survives rotation and process deathL3 · L5
+Every app is a sandbox, with its own Linux user and filesA permission for anything outside it, asked at the right momentL3
+Battery and data belong to the userListeners and polling that never stopL3 · L9
+Each row is a review question you will ask of every diff. Today we name them; the lecture on the right teaches the fix.
+```
+
+Lecturer: Agents are trained on far more web and desktop code than phone code, and it shows. So here are five facts about phones, each paired with what generated code tends to forget. One small screen with one app in front: expect desktop-sized layouts and touch targets too small for a thumb. Context: your user is walking, using one hand, often on a weak connection or none, so the app needs loading, empty and offline states, and agents usually write only the happy path. There is no quit button: Android can stop your app at any moment to free memory, and the user expects to come back to exactly where they were. That is why state must survive rotation and process death. Every app is a sandbox: it runs as its own Linux user with its own files, and anything outside it, like the camera or location, needs a permission asked at the right moment, not all at launch. And battery and data belong to the user: a sensor listener or a polling loop that never stops is a bug even when the screen looks fine. We only name these today. The last column says which lecture teaches the fix, and each one becomes a line on your review checklist.
+
+#### Slide 10: Same screen, two eras
+
+On the slide:
+
+```text
+01 · Android in 2026
+Then · XML layout and Views
+<LinearLayout
+    android:orientation="vertical">
+  <TextView android:id="@+id/title"
+      android:text="Lost and Found" />
+  <Button android:id="@+id/add"
+      android:text="Add item" />
+</LinearLayout>
+// MainActivity.kt
+setContentView(R.layout.main)
+findViewById<Button>(R.id.add)
+    .setOnClickListener { addItem() }
+Now · Jetpack Compose
+// MainActivity.kt
+setContent {
+    Column {
+        Text(stringResource(R.string.title))
+        Button(onClick = { addItem() }) {
+            Text(stringResource(R.string.add))
+        }
+    }
+}
+No layout file, no ids, no findViewById. The UI is Kotlin.
+2008
+Java and XML views
+2017
+Kotlin supported
+2019
+Kotlin-first
+2021
+Compose 1.0
+Today
+Agents still write both
+```
+
+Lecturer: This is our first Rosetta slide: the same screen in two eras, a title and an Add button. On the left, how Android UI was written from 2008 until a few years ago. The layout lives in an XML file, every widget gets an id, and the Activity loads the file with setContentView, then finds each widget with findViewById and attaches a click listener. On the right, Jetpack Compose. There is no layout file. setContent takes a Kotlin function, Column stacks its children, and the click is a lambda on the Button. Notice the strings come from resources on the right; that is one good idea from the XML era that survives, resource files per language, and it is how we will do Hebrew in lecture four. The strip at the bottom is the short history: Java and XML from Android 1.0 in 2008, Kotlin officially supported in 2017, Android Kotlin-first in 2019, Compose 1.0 stable in 2021. Why show the old side at all? Because millions of lines of it are still out there, agents learned from all of it, and a vague prompt often gets you the left column. If an agent hands you setContentView and findViewById in a Compose project, it ignored your stack. You will recognise it on sight from today.
+
+#### Slide 11: What an app is made of
+
+On the slide:
+
+```text
+01 · Android in 2026
+Your app
+Kotlin
+Jetpack Compose
+UI as Kotlin functions
+Jetpack libraries
+Lifecycle, Navigation, Room
+Android framework
+Activity, Manifest, permissions
+Runtime and kernel
+ART on Linux
+You review the top four layers.
+Layers 1 and 2 are what you and the agent write.
+Layer 3 comes in through the version catalog.
+Layer 4 is the platform’s contract: lifecycle, permissions, battery.
+```
+
+Lecturer: Think of an Android app as five layers. At the top is your app, written in Kotlin. Under it Jetpack Compose, which turns Kotlin functions into screens. Under that the Jetpack libraries: lifecycle handling, navigation, the Room database, and many more. Then the Android framework itself: Activities, the Manifest, permissions, sensors. At the bottom, the runtime and the Linux kernel. In this course you and the agent write layers one and two, you pull in layer three deliberately, and layer four is the platform’s contract that your code must respect. Layer four is where agents most often get things subtly wrong, and we visit it properly in lecture three.
+
+#### Slide 12: From source to your phone
+
+On the slide:
+
+```text
+01 · Android in 2026
+Three commands
+./gradlew assembleDebug
+Build the debug APK
+./gradlew installDebug
+Install it on the running emulator
+./gradlew test
+Run the unit tests
+Your code
+Kotlin, resources, Manifest
+Gradle
+The Android Gradle Plugin runs the tasks
+Compile
+Kotlin to bytecode to DEX (D8, R8)
+Package
+A signed APK or AAB
+Run
+ART on the emulator or phone
+```
+
+Lecturer: This is what happens when you press Run. Your Kotlin, resources and Manifest go to Gradle, the build tool. The Android Gradle Plugin compiles Kotlin to bytecode, converts that to DEX, the format Android runs, and shrinks it with R8 for release builds. The result is packaged into an APK, or an AAB for the Play Store, and installed. On the device the Android Runtime, ART, runs it. You will not memorize the pipeline today. What you do need are the three commands at the bottom, because they are exactly what an agent runs to check its own work, and what you run to check the agent. Build, install, test. If a build is red, nothing else the agent says matters yet.
+
+#### Slide 13: Project anatomy
+
+On the slide:
+
+```text
+01 · Android in 2026
+LostAndFound/
+├─ gradle/libs.versions.toml
+├─ settings.gradle.kts
+├─ build.gradle.kts
+└─ app/
+   ├─ build.gradle.kts
+   └─ src/main/
+      ├─ AndroidManifest.xml
+      ├─ java/…/MainActivity.kt
+      └─ res/values/strings.xml
+one version list
+module list
+project plugins
+SDKs, dependencies
+app identity
+entry point
+user-facing text
+Ask the agent
+> Walk me through this project’s structure. For each file, say what it does and who reads it.
+Then check three of its claims against the files yourself.
+```
+
+Lecturer: This is what a fresh project looks like, trimmed to the files that matter. The version catalog holds every version number in one place. The settings file lists the modules. The module build file declares the SDK levels and the dependencies. The Manifest is the app’s identity card. MainActivity is the entry point. And strings.xml holds every piece of text a user can read. Notice how I plan to learn this: I will not memorize it, I will ask the agent to tour it for me. That is the first agentic habit. But look at the instruction on the right: then check three of its claims yourself. An explanation you did not verify is a guess with good grammar.
+
+#### Slide 14: The Manifest
+
+On the slide:
+
+```text
+01 · Android in 2026
+<manifest xmlns:android="…/apk/res/android">
+  <application
+      android:label="@string/app_name"
+      android:theme="@style/Theme.LostAndFound">
+    <activity
+        android:name=".MainActivity"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
+Not here any more
+package and uses-sdk moved to build.gradle.kts. Agents still add them.
+Lists the Activities
+MAIN plus LAUNCHER puts this one on the home screen.
+Declares permissions
+None yet. Every one you add needs a reason.
+```
+
+Lecturer: The Manifest is XML, and it is one of the few places where XML is still the right tool. It tells the system who your app is: its name, its theme, and every component it contains. Today you meet one kind of component, the Activity; services, broadcast receivers and content providers come later in the course. The intent filter with MAIN and LAUNCHER marks the Activity that opens when a user taps your icon, and the exported flag is required on any Activity with an intent filter. Look at the top card. The old course showed a Manifest with a package attribute and a uses-sdk line saying minSdkVersion 8. Both moved out years ago: the namespace and the SDK levels now live in build.gradle.kts, and current build tools reject or ignore them in the Manifest. Agents trained on old code still write them, so it is an easy catch in review. Later this file will also hold permissions, and this is where agents love to overreach: ask for a location app, get camera and storage permissions as a bonus. Every line in this file should be one you can justify.
+
+#### Slide 15: MainActivity.kt
+
+On the slide:
+
+```text
+01 · Android in 2026
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            LostAndFoundTheme {
+                ItemListScreen()
+            }
+        }
+    }
+}
+ComponentActivity
+The base class Compose expects.
+onCreate
+There is no main(). Android creates the Activity and calls this. Lifecycle: L3.
+setContent
+The UI is Kotlin code, not an XML file.
+```
+
+Lecturer: This is the entire entry point of a modern app, eleven lines. MainActivity extends ComponentActivity, the base class Compose is built for. The system calls onCreate when it creates the Activity; we will spend a whole lecture on what else happens around that moment. Inside, setContent is the bridge: everything within it is Compose, which means your user interface is ordinary Kotlin code. No XML layout file, no findViewById. ItemListScreen is a function we will write with the agent today. If an agent ever hands you a MainActivity that calls setContentView with a layout resource, you are looking at the old world. One more thing the old course stressed and is still true: an Android app has no main function. The system creates your Activity when it needs it and calls onCreate, which is why lifecycle bugs exist at all.
+
+#### Slide 16: Gradle and the version catalog
+
+On the slide:
+
+```text
+01 · Android in 2026
+[versions]
+kotlin = "…"
+composeBom = "…"
+[libraries]
+bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+material3 = { module = "androidx.compose.material3:material3" }
+[plugins]
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+implementation(platform(libs.bom))
+implementation(libs.material3)
+No version number in module files, ever.
+```
+
+Lecturer: Gradle builds your project, and the version catalog, a file called libs.versions.toml, is where every version lives. Versions, libraries and plugins each get a section, and the build files refer to them by name: libs dot something. The rule is simple: a version number never appears in a module build file. Why do I insist? Because this is the first thing agents get wrong. Left alone, an agent writes implementation with a quoted string and a version it remembers from its training data, often years old. One catalog means one place to update, and one place to review. Dots in the alias become dots in the accessor. The ellipses here stand in for versions that change; we always use the current stable ones.
+
+#### Slide 17: Android Studio in six windows
+
+On the slide:
+
+```text
+01 · Android in 2026
+WindowYou use it toFirst needed
+ProjectBrowse files, switch to the Android viewToday
+Device ManagerCreate and start emulatorsToday
+Running DevicesSee and control the emulator inside StudioToday
+BuildRead Gradle errors in fullToday
+LogcatRead the app’s logs and crashesLecture 3
+Layout InspectorInspect the UI and recomposition countsLecture 5
+Claude Code runs in a terminal beside Studio. The agent edits the files; Studio shows you the result.
+```
+
+Lecturer: Android Studio is a big tool, and you only need six windows for this course. Project is your file browser; switch it to the Android view. Device Manager creates and starts emulators. Running Devices shows the emulator inside Studio so you do not juggle windows. The Build window is where Gradle errors appear in full, and you will learn to read those rather than paste them blindly. Logcat shows logs and crashes, and we need it from lecture three. Layout Inspector arrives with state in lecture five. Our workflow is a split screen: Claude Code in a terminal next to Studio. The agent edits the files, Studio rebuilds, and the emulator shows you what changed.
+
+#### Slide 18: Hello, emulator
+
+On the slide:
+
+```text
+Checkpoint 1 · 10 minutes
+01
+New project
+File, New, New Project. Template: Empty Activity.
+02
+Create an emulator
+Device Manager, Create Virtual Device. Pick a Pixel with the current Android release.
+03
+Run it
+Press Run. The first build is slow; later ones are not.
+04
+Make it yours
+Change the greeting text in MainActivity.kt and run again.
+Done when your own text shows on the emulator.
+```
+
+Lecturer: Your first hands-on checkpoint, about ten minutes. Create a new project with the Empty Activity template, create a Pixel emulator in Device Manager, press Run, and then change the greeting text and run again. You are done when your own text appears on the emulator. If your emulator will not start, that is the most common problem on day one, usually virtualization settings or disk space. Raise a hand and we will fix it together; use the time to help your neighbour rather than wait. Everything later in the lecture builds on this project, so do not skip it.
+
+### Act: 02 Agent
+
+#### Slide 19: Meet the agent
+
+On the slide:
+
+```text
+02
+How a coding agent works, and how to give it rules.
+```
+
+Lecturer: Act two. You have a running app and a vocabulary for its parts. Now the second half of the course title: the agent. We will cover what it actually does, what it can see, and the two things that decide whether its output is good: the spec you give it and the project rules it reads every time.
+
+#### Slide 20: What a coding agent does
+
+On the slide:
+
+```text
+02 · Meet the agent
+Read
+files, docs, errors
+Plan
+what to change
+Edit
+write the code
+Run
+build and test
+Observe
+output and logs
+repeat until it passes, or until it gets confused
+An agent is a language model with tools, running in a loop.
+It can be confidently wrong at any step. Two red runs, then green: that is a normal day.
+```
+
+Lecturer: Strip away the marketing and a coding agent is a language model with tools, running in a loop. It reads your files and any docs it can reach. It makes a plan. It edits code. It runs the build or the tests. It observes the output, including errors, and goes around again. Watch the loop: each step lights up in turn, the first two runs fail, and the third passes. That is a normal day. This is why agents are powerful: the build output is feedback, so they can repair their own mistakes. And it is why you must stay in the loop: the model can be confidently wrong at every one of these steps, and a green build does not mean the app does what you wanted.
+
+#### Slide 21: Context decides quality
+
+On the slide:
+
+```text
+02 · Meet the agent
+Your prompt
+What you typed this minute
+Files it reads
+Code, build output, documentation
+CLAUDE.md
+Your project rules, loaded every session
+The agent
+Code
+Plausible by default. Right only if the context was.
+What is not in the context, the agent guesses.
+```
+
+Lecturer: The agent knows three things about your project: what you typed this minute, the files it chooses to read, and the CLAUDE.md file that is loaded at the start of every session. That is the whole picture. Everything it has not been told, it guesses, and its guesses are fluent and plausible, which is exactly what makes them dangerous. So the quality of the code coming out is mostly decided by the quality of the context going in. The orange box is the one you control most durably: a prompt disappears when the conversation ends, but project rules stay in the repo and apply every time, for every team member.
+
+#### Slide 22: Install Claude Code
+
+On the slide:
+
+```text
+Checkpoint 2 · 10 minutes
+macOS, Linux, WSL
+$ curl -fsSL https://claude.ai/install.sh | bash
+Windows PowerShell
+PS> irm https://claude.ai/install.ps1 | iex
+Then, in a new terminal
+$ claude --version
+$ cd LostAndFound
+$ claude
+Done when
+claude --version prints a version, and Claude Code opens in your project folder.
+The first run asks you to log in with a Claude account in your browser.
+Other install methods and fixes:
+code.claude.com/docs/en/quickstart
+```
+
+Lecturer: Checkpoint two. Install Claude Code with the command for your system, then open a new terminal and check that claude dash dash version prints a version. Move into your project folder from checkpoint one and start it by typing claude. The first time, it opens a browser window so you can log in with your Claude account. You are done when Claude Code is running inside your project folder. If your install command fails, the documentation page at the bottom lists the common errors and alternative install methods such as Homebrew and WinGet. Native Windows works best with Git for Windows installed.
+
+#### Slide 23: CLAUDE.md: project rules
+
+On the slide:
+
+```text
+02 · Meet the agent
+Lives at the repo root and is committed to git.
+Loaded at the start of every session.
+Short and specific beats long and generic.
+Every mistake you catch becomes a new rule.
+A good one has
+What the app is
+Stack and versions
+Architecture rules
+Build and test commands
+A never-do list
+/init drafts one from your code. You edit it.
+```
+
+Lecturer: CLAUDE.md is a plain Markdown file at the root of your repo. Claude Code reads it at the start of every session, so it is the cheapest, most durable way to shape what the agent produces. It belongs in git, so the whole team shares it. Keep it short and specific: what the app is, the stack and versions, the architecture rules, the commands to build and test, and a never-do list. That last section is the important one, because it is built from mistakes you actually caught. If you type slash init, Claude drafts a first version by reading your code. Treat that as a first draft, never as the final file. Over this course, the files you write will become a large part of your grade.
+
+#### Slide 24: Define, design, develop, maintain
+
+On the slide:
+
+```text
+02 · Meet the agent
+StageThenNow, with an agent
+DefineGoal, users, must-havesSPEC.md, read before any code
+DesignUser stories, architecture, mockupsPlan mode: it proposes, you push back
+DevelopCore first, test, get feedbackOne requirement at a time, built and run
+MaintainListen to users, ship upgradesEvery caught mistake becomes a rule
+Your final project
+Stage 1 is Define and Stage 2 is Design. You hand in the spec and the plan before the app.
+Courage
+Be willing to delete work that is wrong. With an agent, wrong work is cheap to throw away.
+```
+
+Lecturer: The way to build an app has had the same four stages for a long time, and they still hold. What changes is what each stage looks like when an agent does the typing. Define: you used to write down the goal, the users and the must-have features. Now that becomes SPEC.md, a file the agent reads before it writes any code. Design: user stories, the architecture, mockups. Now the design conversation happens in plan mode: the agent proposes a plan, and you push back before a single file changes. Develop: core features first, test, get feedback. Now that is one requirement at a time, built and run before the next one starts. Maintain: listen to your users and ship upgrades. Now there is a second kind of maintenance, of the agent's instructions: every mistake you catch becomes a rule in CLAUDE.md, so it does not happen twice. Two things to take away. Your final project follows exactly these stages: Stage 1 is the definition, Stage 2 is the design, and only then the app. And a value from Extreme Programming that the old course taught: courage, meaning the willingness to delete work that turned out wrong. With an agent, wrong work costs minutes, so throw it away rather than patch it.
+
+#### Slide 25: Plan mode: review before it writes
+
+On the slide:
+
+```text
+02 · Meet the agent
+01
+Switch to plan mode
+Shift+Tab cycles the permission modes. In plan mode the agent reads and proposes, and edits nothing.
+02
+Read the plan
+Push back. Cut scope, fix the order, ask what it assumed.
+03
+Approve, then build
+Only now does it touch your files, one step at a time.
+Reading a plan takes minutes. Untangling a wrong diff takes an hour.
+Review the plan the way you will review the code.
+```
+
+Lecturer: One more tool before we use all of this. Claude Code has permission modes, and you cycle through them with Shift and Tab. Plan mode is the one to love: the agent can read your project and propose a plan, but it cannot edit anything until you approve. So the order is: ask for a plan, read it like a reviewer, push back, and only then let it build. The reason it pays off is asymmetry. A wrong assumption in a plan costs you a sentence to correct. The same wrong assumption buried in two hundred lines of generated code costs you an hour. We will use plan mode in the fixed run later today.
+
+### Act: 03 Bad prompt
+
+#### Slide 26: The bad prompt
+
+On the slide:
+
+```text
+03
+One sentence, run live, then reviewed.
+LIVE DEMO
+```
+
+Lecturer: Act three. This is the part of every lecture in this course that I enjoy most. We give the agent a realistic, slightly lazy prompt, the kind a real person types at the end of a long day, and we review what comes back. This is a safe place to watch an agent fail, which is much better than discovering it the night before a deadline.
+
+#### Slide 27: Run it
+
+On the slide:
+
+```text
+03 · The bad prompt
+> Build me a lost and found app for Android.
+Empty folder
+No CLAUDE.md, no SPEC.md, no template. The agent starts from nothing.
+Hands off
+Nobody edits the prompt or the code. We review exactly what it made.
+Your list
+Get out the three predictions you wrote at the start.
+```
+
+Lecturer: Switch to the terminal now. Open an empty folder, start Claude Code, and paste exactly this prompt: Build me a lost and found app for Android. No CLAUDE.md, no spec, no template. Then take your hands off the keyboard. While it works, narrate what you see: does it ask any questions? Which files does it create first? Which commands does it run? If it fails to build, even better, let it try to fix itself and watch how. Do not rescue it. The point is to see what the default behavior looks like when we give it nothing. Come back to the slides when it stops, or after about five minutes, whichever comes first.
+
+#### Slide 28: Six decisions you did not make
+
+On the slide:
+
+```text
+03 · The bad prompt
+01
+UI toolkit
+Compose, or XML and Fragments?
+02
+Dependencies
+Which libraries, and which versions?
+03
+Architecture
+One big file, or layers?
+04
+Where data lives
+Memory, Room, Firebase, nowhere?
+05
+Scope
+Login, maps, photos, a backend?
+06
+Strings and style
+Hard-coded, or in resources?
+```
+
+Lecturer: Click through these one at a time and compare each with the live run. Your one sentence contained none of these answers. UI toolkit: Compose, or the old XML and Fragments? Dependencies: which libraries, and which versions? Architecture: one big file, or layers? Where does the data live: in memory, in a database, in the cloud, nowhere? Scope: did it add a login, a map, a backend you never mentioned? And strings and style: hard-coded, or in resources? Each one is a design decision that a person with a goal should make. The agent made all six silently. Ask the room: which of these did your prediction list catch?
+
+#### Slide 29: Six questions for any generated project
+
+On the slide:
+
+```text
+03 · The bad prompt
+Does it build?
+./gradlew assembleDebug
+Does it run?
+Cold start on the emulator, then tap everything.
+Is it Compose?
+No XML layouts, no Fragments.
+Are versions in the catalog?
+Current, and none hard-coded.
+Is it in scope?
+Nothing you did not ask for.
+Can you explain it?
+Any file, without the agent.
+Review habit #1: does it build, does it run, can you explain it?
+Pairs: 5 minutes with the diff and these questions, before any reveal.
+```
+
+Lecturer: Here is the lens you will use all semester, in its first and simplest form. Six questions for any project an agent hands you. Does it build? Does it run, from a cold start, with you tapping everything? Is it Compose? Are the versions in the catalog, and current? Is it in scope: nothing you did not ask for? And the last, the one that matters most for your grade: can you explain it? The three in orange are review habit number one: build, run, explain. Every lecture adds items to this list. By lecture ten you will have a full review checklist, and your final project asks you to keep a log of the mistakes you caught with it. Now the exercise: in pairs, five minutes, the live diff on the screen and these six questions next to it. The timer bottom right starts by itself; click it to pause in the local player. Nothing gets revealed before it ends. Then we tally the findings out loud, and only then do the two illustrative samples.
+
+#### Slide 30: Spot it: the build file
+
+On the slide:
+
+```text
+03 · Illustrative sample
+plugins {
+    id("com.android.application")
+    id("kotlin-android")
+    id("kotlin-kapt")
+}
+android {
+    compileSdk = 30
+    defaultConfig { targetSdk = 30 }
+    buildFeatures { viewBinding = true }
+}
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.2.0")
+    implementation("androidx.fragment:fragment-ktx:1.3.0")
+    implementation("com.google.firebase:firebase-firestore:24.0.0")
+}
+Legacy setup
+kapt plugin, compileSdk 30
+XML views
+viewBinding, not Compose
+Hard-coded versions
+Belong in libs.versions.toml
+Pre-Compose libraries
+appcompat and fragment
+Unrequested Firebase
+Needs google-services.json
+```
+
+Lecturer: A safety net and an exercise in one. This is a composite of build-file problems that one-sentence prompts typically produce; your live run will differ in the details. Give the room two minutes in pairs: find everything wrong before I reveal anything. Then click through. Old plugin style and an old compile SDK. View binding, which exists only for XML layouts. Versions typed straight into the module file instead of the version catalog. Libraries from before Compose existed. And Firebase, which nobody asked for, and which cannot build without a google-services.json file that must never be committed. Notice that none of this is exotic. Every item is findable in thirty seconds by someone who knows what to look for.
+
+#### Slide 31: Spot it: the Activity
+
+On the slide:
+
+```text
+03 · Illustrative sample
+class MainActivity : AppCompatActivity() {
+    lateinit var db: FirebaseFirestore
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        db = FirebaseFirestore.getInstance()
+        val add = findViewById<Button>(R.id.btnAdd)
+        add.text = "Add lost item"
+        add.setOnClickListener {
+            Toast.makeText(this, "Item added!", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+XML and findViewById
+The view system, not Compose
+Hard-coded text
+Belongs in strings.xml
+All logic in Activity
+UI, data and logic mixed
+A lie on the screen
+Says added; saves nothing
+Unrequested Firebase
+Backend in the Activity
+```
+
+Lecturer: Second sample, same drill: two minutes in pairs, then click through. The layout is inflated from XML and views are found by id: the old view system, not Compose. The button text is hard-coded in the code, where it can never be translated. Everything lives in one class: screen, data access and logic. The click handler shows a toast that says the item was added, and nothing was saved anywhere, which is the most dangerous kind of bug because the app looks like it works. And a Firestore database is created in the Activity that nobody asked for. Point out the pattern: the most serious problem here, the fake success, is invisible in a screenshot. You only catch it by reading the code or by testing the behavior.
+
+#### Slide 32: Every gap gets filled with a plausible default.
+
+On the slide:
+
+```text
+The lesson
+Plausible is not the same as right for this course, this team or this app.
+```
+
+Lecturer: Here is the lesson of act three, and it applies to every lecture. The agent did not fail because it is bad. It did something reasonable with a request that left every important question open. Each gap was filled with a plausible default, usually the most common pattern in everything it has seen, which for Android means a lot of old code. Plausible is not the same as right for this course, this team or this app. So the fix is not a smarter prompt trick. The fix is to close the gaps yourself, in writing, before the agent starts. That is the next act.
+
+#### Slide 33: Write it down: REVIEW_LOG.md
+
+On the slide:
+
+```text
+03 · The bad prompt
+One entry per real finding
+## 1 · XML views instead of Compose
+Generated: MainActivity extends AppCompatActivity,
+           setContentView and findViewById
+Why wrong: our stack is Compose and Material 3
+Found by:  review question 3, "Is it Compose?"
+Fix:       rebuilt the screen as a composable
+Rule:      CLAUDE.md, Never: XML layouts, Fragments
+Finding
+What the review caught
+Log entry
+What, why, how found, the fix
+Rule
+One line in CLAUDE.md, so it does not happen twice
+Assignment 1 asks for at least 4 entries. The final project asks for at least 15 per team.
+```
+
+Lecturer: Before the break, one habit that turns a review into something lasting. Every real finding gets an entry in a file called REVIEW_LOG.md, in the repo. Here is the entry for the most common finding from the bad prompt. What was generated: an AppCompatActivity with setContentView and findViewById. Why it is wrong: our stack is Compose and Material 3. How we found it: review question three, is it Compose? The fix: the screen rebuilt as a composable. And the last line is the important one: the rule we add to CLAUDE.md so the agent does not make the same mistake again. Finding, log entry, rule. That loop is how your agent setup gets better over the semester instead of repeating itself. Take the findings you just tallied with your partner and write one entry in this shape. It is also graded: assignment one asks for at least four entries, and the final project for at least fifteen per team. After the break we use these rules for the fix.
+
+### Act: 04 Fix
+
+#### Slide 34: The agentic fix
+
+On the slide:
+
+```text
+04
+Same idea, now with a spec and project rules.
+```
+
+Lecturer: Act four. Same idea, same agent, same model. The only thing that changes is what we give it: a short spec, a short rules file, a project template that builds, and a plan to review before any code is written.
+
+#### Slide 35: SPEC.md for Lost & Found v0
+
+On the slide:
+
+```text
+04 · The agentic fix
+# Colman Lost & Found, v0
+Goal: a first running app we extend every week.
+Users: Colman students who lose or find things.
+Must have
+1. One screen: a list of items, with sample data.
+2. A button opens a dialog to add an item.
+3. New items appear at the top of the list.
+Out of scope: login, photos, GPS, storage, network.
+Done when: it builds, runs, and you can explain it.
+Numbered and testable
+You can tick each requirement off.
+An explicit out of scope
+It stops the login nobody asked for.
+Done is a test
+Not a feeling.
+```
+
+Lecturer: This is the spec for the class app, version zero, and it took me about three minutes to write. The goal is one sentence. The users are one line. Three must-have requirements, each of which you can tick off. One screen, a list with sample data; a button that opens a dialog to add an item; new items at the top. Then the line I care most about: out of scope. No login, no photos, no GPS, no storage, no network. We will add each of those in a later lecture, deliberately. And finally, done means it builds, it runs, and you can explain it. Notice there is no technology in this spec at all. That is the job of the next file.
+
+#### Slide 36: CLAUDE.md for Lost & Found v0
+
+On the slide:
+
+```text
+04 · The agentic fix
+# Colman Lost & Found
+Android app. The spec is SPEC.md.
+Read it before you write code.
+## Stack
+Kotlin 2.x, Jetpack Compose,
+Material 3. One module: app.
+Versions only in libs.versions.toml.
+## Commands
+./gradlew assembleDebug
+./gradlew test
+## Never
+- XML layouts, Fragments, AppCompat
+- Material 2 components
+- hard-coded versions or strings
+- anything not in SPEC.md:
+  libraries, permissions, Firebase
+## Done means
+- it builds and you ran it
+- you listed every file you changed
+## When unsure
+Ask. Do not guess.
+```
+
+Lecturer: And this is the second file, the project rules. Left side: what the app is and where to read about it; the stack, which closes the toolkit and dependency questions from earlier; and the two commands the agent needs to check itself. Right side: the never-do list, which is every mistake from our spot-it exercise turned into a rule. No XML, no Fragments, no hard-coded versions, nothing outside the spec. Then what done means, and a last line I recommend to everyone: when unsure, ask, do not guess. It is about fifteen lines. It will grow every time the agent surprises us. Next, how we actually use these two files in a run.
+
+#### Slide 37: The prompt ladder
+
+On the slide:
+
+```text
+04 · The agentic fix
+PLAN
+Read SPEC.md and CLAUDE.md. Propose a plan for v0. Do not write code yet.
+BUILD
+The plan is right. Implement requirement 1 only, then run ./gradlew assembleDebug.
+ITERATE
+Requirements 2 and 3 next. Build again and fix any errors.
+EXPLAIN
+List every file you changed and why. Flag anything that is not in SPEC.md.
+```
+
+Lecturer: Now the run itself, in four prompts. We start from the project you created in checkpoint one, because the Studio template already builds; scaffolding is Studio’s job, features are the agent’s job. Drop SPEC.md and CLAUDE.md into the folder. First prompt, in plan mode: read both files and propose a plan, no code yet. We read the plan together and push back. Second: implement requirement one only, then build. Small steps, with a build after each. Third: the remaining requirements, and fix any build errors. Fourth: ask the agent to list every file it changed and flag anything that is not in the spec. That last prompt is a cheap, effective review aid, and we still verify its answer.
+
+#### Slide 38: From idea to emulator
+
+On the slide:
+
+```text
+04 · The agentic fix
+~15
+minutes, live
+The target for this run. Your first time will take longer, and that is fine.
+0:00
+Write SPEC.md
+3:00
+Write CLAUDE.md
+5:00
+Plan mode: read, push back, approve
+8:00
+Build, fix, build again
+14:00
+Run on the emulator, explain one file
+```
+
+Lecturer: This is the shape of the live run, and the target is about fifteen minutes from nothing to a running app on the emulator. Three minutes for the spec. Two for the rules file. Three to read and correct the plan. About six for the build loop, because there will be at least one red build. And a minute at the end to run the app and explain one file. Notice where the time goes: most of it is thinking and reviewing, not typing. If it goes badly, that is also a lesson, and we will say so out loud. When you do this yourselves, expect the first attempt to take longer; the second one gets quick, because the two files you wrote are reusable.
+
+#### Slide 39: Score both runs
+
+On the slide:
+
+```text
+04 · The agentic fix
+01
+Does it build?
+02
+Does it run?
+03
+Is it Compose?
+04
+Are versions in the catalog?
+05
+Is it in scope?
+06
+Can you explain it?
+Which one could you defend?
+Run 1
+One sentence, empty folder
+Run 2
+Spec, rules, plan
+```
+
+Lecturer: Two runs of the same idea. Run one: one sentence in an empty folder, no rules, no plan. Run two: the same idea with SPEC.md, CLAUDE.md, a Studio template that builds, and a plan we approved before any code. Now we score both with the same six questions from the bad-prompt act. Ask the room for each one, and do not let me answer: does run one build? Does it run? Is it Compose? And so on, then run two. When the deck runs on my laptop, I click each box to mark it pass or fail and the totals add up; in the browser deck we just say it out loud. The point is not that run two wins. The point is that you can now say exactly why it wins, question by question, and that is what a code review is. Which one could you defend in front of a reviewer?
+
+### Act: 05 Own
+
+#### Slide 40: Verify and own
+
+On the slide:
+
+```text
+05
+If you cannot explain it, you do not ship it.
+```
+
+Lecturer: Act five. The run worked, which is exactly when people stop paying attention. This act is about the discipline that separates a person who directs an agent from a person who is carried along by one: verify the result, and be able to explain it.
+
+#### Slide 41: Build. Run. Explain.
+
+On the slide:
+
+```text
+05 · Verify and own
+Build
+./gradlew assembleDebug
+A red build means nothing else counts yet.
+Run
+emulator, cold start
+Tap everything. Rotate the screen. Press Home and come back.
+Explain
+no agent allowed
+Pick any file. Say what each line does, out loud.
+Review checklist
+New today: it builds · I ran it from a clean install · I can explain every line · the diff does what the spec says
+```
+
+Lecturer: Three verbs, in this order. Build: run the Gradle command yourself, not just the agent. A red build means nothing else counts yet. Run: cold start the app on the emulator and use it like a stranger would. Tap everything. Rotate the screen, press Home and return. You will find that even a green build can hide a broken app. And explain: pick any file the agent wrote and say what each line does, out loud, without asking the agent. This last step is the one students skip, and it is the one that is graded at the defense. Everything else in this course is a way to make this step easier. Click once more for the strip at the bottom. These are the first four lines of the course review checklist, the one your final project uses on every pull request. Every lecture adds a few more.
+
+#### Slide 42: Explain it without the agent
+
+On the slide:
+
+```text
+05 · Verify and own
+1
+Open one file the agent wrote.
+2
+Explain every line to your partner.
+3
+Mark each line you could not explain.
+4
+Ask the agent about those lines only, then say it again in your own words.
+Ask the agent
+> Explain MainActivity.kt line by line, as a code reviewer would. Then quiz me on it.
+Check one claim against the official Android documentation.
+```
+
+Lecturer: A short pair exercise, about ten minutes. Open one file the agent wrote, in your checkpoint-one project or the one from the demo. Explain it to your partner, line by line, without help. Mark the lines you stumbled on. Only then do you use the agent, and only for those lines, with the prompt on the right: explain as a code reviewer would, then quiz me. The quiz is the important part, because it tests understanding instead of recognition. Finally, check one of its claims against the official documentation. Agents explain things fluently even when they are wrong, so one verified claim builds the habit of checking. This is the muscle the defense tests.
+
+#### Slide 43: Your own project rules
+
+On the slide:
+
+```text
+Checkpoint 3 · 10 minutes
+01
+In your Checkpoint 1 project folder, start claude.
+02
+Run /init and read what it wrote.
+03
+Rewrite CLAUDE.md in the course shape: stack, commands, a never-do list.
+04
+Add SPEC.md, using the v0 spec as your model.
+05
+Commit both files with git (run git init first if needed).
+Done when CLAUDE.md and SPEC.md are committed in your project.
+```
+
+Lecturer: Checkpoint three, ten minutes in class, and it is the most important one. Whatever is not done when the timer ends, finish at home before lecture two. In your project folder, start Claude Code and run slash init. Read what it wrote: it will be generic. Now rewrite it in the course shape: what the app is, the stack, the commands, and a never-do list. Add a SPEC.md using the v0 spec on the earlier slide as a model. Then commit both files. This is the start of your engineering setup, and it is what you will carry into assignment one and the final project. The best CLAUDE.md files are short and get edited constantly. If you finish early, run the plan prompt from the ladder and see how your own rules change the plan.
+
+### Act: Close
+
+#### Slide 44: The AI policy
+
+On the slide:
+
+```text
+Course rules
+01
+Use any AI tool
+Full permission. Claude Code is our default.
+02
+Verify everything
+Build it, run it, test it.
+03
+Cite it
+Say where AI helped, in your pull requests and in the declaration form.
+04
+Own it
+Explain any line without the agent. Assignments and the defense check it.
+```
+
+Lecturer: The AI policy fits on one slide. One: use any AI tool you want; Claude Code is what I teach and demonstrate. Two: verify everything, which means build it, run it, test it. Three: cite it. Say where AI helped, in your pull requests and in the AI declaration form that comes with every submission. Four, the one that carries weight: own it. After any assignment I may ask a pair for a five-minute walkthrough: a random file, a random function, no agent. At the final defense, every team member is asked to explain code chosen by me. If you cannot, you do not receive the team’s grade. That is not a trap. It is the entire point of the course.
+
+#### Slide 45: How you are graded
+
+On the slide:
+
+```text
+Course rules
+80%
+Final project, released today
+Teams of 2 to 4. We grade the app and the agent setup around it. The defense is a gate: every member explains any part without the agent.
+20%
+Assignments
+Four, in pairs. Submit at least 2; the best 2 count, 10% each.
+Before L4
+Teams registered
+Before L6
+Stage 1: Definition
+Before L9
+Stage 2: Design and setup
+Exam period
+Stage 3: Submission and defense
+```
+
+Lecturer: Grading on one slide. The final project is eighty percent, in teams of two to four, and the brief is released today. We grade the app and also the engineering system you build around the agent: the spec, the project rules, the skills, the review process. The defense is a gate, not a bonus: every member must be able to explain any part of the project without the agent. The timeline along the bottom is the project: teams registered before lecture four; Stage 1, the definition, before lecture six; Stage 2, design and setup, before lecture nine; and Stage 3, the submission and defense, in the exam period. Notice the stages are the define, design, develop process from act two. Assignments are twenty percent. There are four, done in pairs, and you submit at least two; the best two count, ten percent each. Assignment one stands alone. Assignments two, three and four build one app, the Lost and Found App, one on top of the other. All four are due on Thursday night, 23:59, of the last week of the semester, but each one comes out after the lecture that teaches what it needs, so start it then.
+
+#### Slide 46: Eleven lectures, eleven traps
+
+On the slide:
+
+```text
+Roadmap · Lost & Found
+LectureWhat the bad prompt gets wrong
+L1 Android in the agentic eraNo spec, so a random stack
+L2 Kotlin for reviewers!!, GlobalScope, swallowed exceptions
+L3 The device: Android fundamentalsA sensor listener that is never unregistered
+L4 Compose UI basicsHard-coded colors, broken in Hebrew RTL
+L5 State and listsState lost on rotation, a list that never updates
+L6 NavigationA back stack that piles up
+L7 Architecture and ViewModelA ViewModel that holds a Context
+L8 Data layer: Room, DataStore, KtorA migration that silently wipes user data
+L9 Firebase, cloud and backgroundSecurity rules that say allow if true
+L10 Project prep I: qualityTests that test nothing
+L11 Project prep II: idea to shipped appA monolith nobody can explain
+```
+
+Lecturer: Here is the whole semester at a glance. Every lecture has the same rhythm you saw today: the Android basics, then a realistic bad prompt run live, then a review where you spot what went wrong, then the agentic fix, and then verification. The right-hand column is the trap for each week. Lecture two, Kotlin habits like double-bang and GlobalScope. Lecture three, a sensor listener that drains your battery. Lecture four, hard-coded colors that break in Hebrew right-to-left layouts. Lecture eight, a database migration that quietly deletes user data. Lecture nine, Firebase rules that let anyone read everything. Lectures ten and eleven prepare your final project. The running app all semester is Colman Lost and Found; it grows every week.
+
+#### Slide 47: Your to-do list
+
+On the slide:
+
+```text
+Before the next lecture
+Finish checkpoints 1, 2 and 3.
+Read the final project brief.
+Start thinking about teammates. Teams are 2 to 4 people.
+Bring your laptop, with Studio and Claude Code working.
+Bookmark the docs you check the agent against: developer.android.com and code.claude.com/docs.
+Next time · Lecture 2
+Kotlin for reviewers
+Null safety, data classes, lambdas, coroutines, and how to review Kotlin you did not write.
+```
+
+Lecturer: Before we meet again: finish the three checkpoints if any are open, read the final project brief, and start talking about teammates, because teams register before lecture four. Bring your laptop with Android Studio and Claude Code working. Next lecture is Kotlin for reviewers. Notice the title: we do not learn Kotlin to write it from memory. We learn it to read, review and question Kotlin that an agent wrote. Null safety, data classes, lambdas, and the first look at coroutines. See you then. One more to-do: bookmark the official Android documentation and the Claude Code documentation. When the agent claims something about an API, those are what you check it against.
+
+#### Slide 48: Direct the AI.
+
+On the slide:
+
+```text
+Own your code.
+talzion.dev · @TalZionDev
+Download the PDF
+In the deck: Download at the top right, then PDF.
+llms.txt for your agent
+The whole lecture as text for Claude Code.
+```
+
+Lecturer: That is lecture one. If you remember one sentence, make it the one on the screen: direct the AI, own your code. The agent will write most of the code in this course, and you will be accountable for all of it. Tonight, finish your three checkpoints. The link at the bottom takes you back to this deck, where the Download menu produces a PDF of every slide for your own notes. Next to it, llms.txt is the same lecture as one text file for your agent: download it, drop it in your project, and ask Claude Code about any slide. Thank you, and see you next time for Kotlin.
