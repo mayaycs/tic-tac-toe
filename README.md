@@ -3,9 +3,14 @@
 A two-player Tic Tac Toe game for Android, built with Kotlin, Jetpack Compose and Material 3.
 Two players share one phone: **X** always moves first, **O** second.
 
+## Authors
+
+- Amit Caspi
+- Maya Yosef
+
 ## Screen recording
 
-▶️ **Recording (1–3 min):** _TODO: paste the link to the screen recording here_
+▶️ **Recording (1–3 min):** [Watch the screen recording](https://drive.google.com/file/d/1GCrBXcTWDKr12nXj9uw80lQ48lSf3SGj/view?usp=drive_link)
 
 ## Features
 
