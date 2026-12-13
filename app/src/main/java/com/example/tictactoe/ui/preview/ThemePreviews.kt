@@ -10,4 +10,5 @@ import androidx.compose.ui.tooling.preview.Preview
 @Preview(name = "Font 200%", showBackground = true, fontScale = 2f)
 @Preview(name = "Small phone", showBackground = true, widthDp = 320)
 @Preview(name = "Tablet", showBackground = true, widthDp = 1280)
+@Preview(name = "Landscape phone", showBackground = true, widthDp = 800, heightDp = 360)
 annotation class ThemePreviews

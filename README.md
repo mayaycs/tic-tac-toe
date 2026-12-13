@@ -51,7 +51,7 @@ app/src/main/java/com/example/tictactoe/
 └── ui/
     ├── GameScreen.kt      # stateless Compose components + previews
     ├── preview/
-    │   └── ThemePreviews.kt  # @ThemePreviews: light, dark, Hebrew, 200% font, small phone, tablet
+    │   └── ThemePreviews.kt  # @ThemePreviews: light, dark, Hebrew, 200% font, small phone, tablet, landscape
     └── theme/             # Material 3 colours, type and theme
         └── Spacing.kt     # spacing scale (MaterialTheme.spacing) and ContentMaxWidth
 app/src/main/res/values/strings.xml      # English strings

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,6 +20,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -39,8 +42,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import com.example.tictactoe.R
 import com.example.tictactoe.game.GameState
 import com.example.tictactoe.game.GameStatus
@@ -49,6 +54,9 @@ import com.example.tictactoe.ui.preview.ThemePreviews
 import com.example.tictactoe.ui.theme.ContentMaxWidth
 import com.example.tictactoe.ui.theme.TicTacToeTheme
 import com.example.tictactoe.ui.theme.spacing
+
+/** The smallest a cell or button may be, in both width and height. */
+private val MinTouchTarget = 48.dp
 
 /** Saves a [GameState] as its 9-character [GameState.encode] string. */
 private val GameStateSaver: Saver<GameState, String> = Saver(
@@ -77,34 +85,64 @@ fun GameContent(
     onPlayAgain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    // Measured outside the scroll, so maxHeight is the visible height, not infinity.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val boardMaxSize = boardMaxSize(viewportHeight = maxHeight)
         Column(
             modifier = Modifier
-                .widthIn(max = ContentMaxWidth)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(MaterialTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xl),
         ) {
-            StatusText(
-                status = state.status,
-                currentPlayer = state.currentPlayer,
-            )
-            Board(
-                board = state.board,
-                enabled = state.status == GameStatus.InProgress,
-                onCellClick = onCellClick,
-            )
-            if (state.status != GameStatus.InProgress) {
-                PlayAgainButton(onClick = onPlayAgain)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = ContentMaxWidth)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xl),
+            ) {
+                StatusText(
+                    status = state.status,
+                    currentPlayer = state.currentPlayer,
+                )
+                Board(
+                    board = state.board,
+                    enabled = state.status == GameStatus.InProgress,
+                    onCellClick = onCellClick,
+                    modifier = Modifier.widthIn(max = boardMaxSize),
+                )
+                if (state.status != GameStatus.InProgress) {
+                    PlayAgainButton(onClick = onPlayAgain)
+                }
             }
         }
     }
+}
+
+/**
+ * The largest board that still leaves room in [viewportHeight] for the outer padding, the
+ * status line, the Play again button and the two gaps between them, so a landscape phone
+ * shows the whole game without scrolling. The button's room is kept even mid-game, so the
+ * board does not shrink when the game ends. At large font sizes the board stops at its
+ * smallest touchable size and the screen scrolls instead.
+ */
+@Composable
+private fun boardMaxSize(viewportHeight: Dp): Dp {
+    val spacing = MaterialTheme.spacing
+    val typography = MaterialTheme.typography
+    val density = LocalDensity.current
+    val statusHeight = with(density) { typography.headlineMedium.lineHeight.toDp() }
+    val buttonPadding = ButtonDefaults.ContentPadding
+    val buttonHeight = max(
+        MinTouchTarget,
+        with(density) { typography.labelLarge.lineHeight.toDp() } +
+            buttonPadding.calculateTopPadding() + buttonPadding.calculateBottomPadding(),
+    )
+    // Top and bottom padding, plus the gaps above and below the board.
+    val reserved = spacing.xl * 4 + statusHeight + buttonHeight
+    val smallest = MinTouchTarget * GameState.SIZE + spacing.s * (GameState.SIZE - 1)
+    return (viewportHeight - reserved).coerceIn(smallest, ContentMaxWidth)
 }
 
 /** Whose turn it is while playing, or the result once the game is over. */
@@ -178,7 +216,7 @@ fun Cell(
     }
     Box(
         modifier = modifier
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .sizeIn(minWidth = MinTouchTarget, minHeight = MinTouchTarget)
             .aspectRatio(1f)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
@@ -213,7 +251,7 @@ fun Cell(
 fun PlayAgainButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = MinTouchTarget),
     ) {
         Text(
             text = stringResource(R.string.play_again),

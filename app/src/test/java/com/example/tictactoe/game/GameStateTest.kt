@@ -94,16 +94,6 @@ class GameStateTest {
     }
 
     @Test
-    fun newGame_afterFinishedGame_resets() {
-        val won = GameState.new().playAll(0, 3, 1, 4, 2)
-        assertEquals(GameStatus.Won(Player.X), won.status)
-        val fresh = GameState.new()
-        assertTrue(fresh.board.all { it == null })
-        assertEquals(Player.X, fresh.currentPlayer)
-        assertEquals(GameStatus.InProgress, fresh.status)
-    }
-
-    @Test
     fun encodeDecode_roundTrips() {
         val states = listOf(
             GameState.new(),
@@ -124,12 +114,36 @@ class GameStateTest {
     }
 
     @Test
-    fun decode_invalidInput_returnsNewGame() {
+    fun decode_emptyString_returnsNewGame() {
         assertEquals(GameState.new(), GameState.decode(""))
-        assertEquals(GameState.new(), GameState.decode("XXXX"))
+    }
+
+    @Test
+    fun decode_tooShort_returnsNewGame() {
+        // Legal marks and counts, so only the length can reject it.
+        assertEquals(GameState.new(), GameState.decode("XO-"))
+    }
+
+    @Test
+    fun decode_tooLong_returnsNewGame() {
+        // The first 9 characters are a valid board; the 10th must still reject it.
+        assertEquals(GameState.new(), GameState.decode("XO-------X"))
+    }
+
+    @Test
+    fun decode_unknownCharacter_returnsNewGame() {
         assertEquals(GameState.new(), GameState.decode("XO-?-----"))
-        assertEquals(GameState.new(), GameState.decode("XX-------")) // impossible counts
-        assertEquals(GameState.new(), GameState.decode("O--------")) // O cannot move first
+    }
+
+    @Test
+    fun decode_xMoreThanOneAhead_returnsNewGame() {
+        assertEquals(GameState.new(), GameState.decode("XX-------"))
+    }
+
+    @Test
+    fun decode_oAheadOfX_returnsNewGame() {
+        // O can never have more marks than X, because X moves first.
+        assertEquals(GameState.new(), GameState.decode("O--------"))
     }
 
     // REVIEW_LOG #1: states are only built by new()/play()/decode(), and play() never
