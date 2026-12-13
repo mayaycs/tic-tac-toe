@@ -27,7 +27,8 @@ One module `:app`, one `MainActivity`. Versions only in `gradle/libs.versions.to
 - Start/End, never Left/Right. No fixed `Modifier.height(...)` on anything holding text.
 - Touch targets >= 48.dp; `clickable` before `padding` in modifier chains.
 - Padding and gaps from `MaterialTheme.spacing` (`ui/theme/Spacing.kt`); content max width is `ContentMaxWidth`. No other dp literals in UI files except the 48.dp touch-target minimum.
-- Every component has `@ThemePreviews` (`ui/preview/ThemePreviews.kt`): light, dark, Hebrew, 200% font, small phone and tablet.
+- Every component has `@ThemePreviews` (`ui/preview/ThemePreviews.kt`): light, dark, Hebrew, 200% font, small phone, tablet and landscape phone.
+- The screen fits a landscape phone without scrolling at 100% font: size the board by the visible height as well as `ContentMaxWidth`. Larger fonts may scroll.
 - A Hebrew string with a placeholder starts with Hebrew text, or its `Text` sets an explicit RTL text direction.
 - An auto-sized text style (`autoSize = ...`) clears any fixed `lineHeight` with `TextUnit.Unspecified`.
 

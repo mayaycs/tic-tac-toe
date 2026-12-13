@@ -126,5 +126,6 @@ Fix:        measure the visible height with BoxWithConstraints outside the scrol
             verticalScroll stays for 200% font. Added a `Landscape phone` preview
             (`widthDp = 800, heightDp = 360`) to @ThemePreviews
             (GameScreen.kt:89, :113, :131)
-Rule:       proposed for CLAUDE.md, UI rules: the screen fits a landscape phone without
-            scrolling at 100% font, and @ThemePreviews includes a landscape preview
+Rule:       CLAUDE.md, UI rules: the screen fits a landscape phone without scrolling at
+            100% font (board sized by the visible height as well as `ContentMaxWidth`),
+            and @ThemePreviews includes a landscape phone
