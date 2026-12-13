@@ -107,3 +107,24 @@ Fix:        moved @ThemePreviews (Light, Dark, Hebrew `locale = "iw"`, `fontScal
 Rule:       CLAUDE.md, UI rules: every component has `@ThemePreviews` (from
             ui/preview/ThemePreviews.kt), covering light, dark, Hebrew, 200% font, small
             phone and tablet
+
+## 7 · The board is sized by width only, so landscape hides the bottom row
+Generated:  the board fills the content column (`fillMaxWidth` inside
+            `widthIn(max = ContentMaxWidth)`) and every cell is square
+            (`aspectRatio(1f)`), with nothing limiting its height
+            (GameScreen.kt:87-90, :142, :182 before the fix)
+Why wrong:  on a landscape phone the visible height is about 390 dp, but a 480 dp wide
+            board is also 480 dp tall. After rotating mid-game the bottom row and the
+            Play again button are off-screen until you scroll, which works against
+            SPEC Must have 6 (rotation keeps the game as it was)
+Found by:   pre-submission audit: working out each element's height on a landscape
+            phone. None of our six previews was landscape, so no preview showed it
+Fix:        measure the visible height with BoxWithConstraints outside the scroll and
+            cap the board at that height minus the padding, the gaps, one status line
+            and the button (`boardMaxSize()`), never below three 48 dp cells. Room for
+            the button is kept mid-game so the board does not jump when it appears;
+            verticalScroll stays for 200% font. Added a `Landscape phone` preview
+            (`widthDp = 800, heightDp = 360`) to @ThemePreviews
+            (GameScreen.kt:89, :113, :131)
+Rule:       proposed for CLAUDE.md, UI rules: the screen fits a landscape phone without
+            scrolling at 100% font, and @ThemePreviews includes a landscape preview
